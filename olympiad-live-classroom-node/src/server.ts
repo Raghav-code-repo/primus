@@ -1,11 +1,14 @@
 
 import http from 'node:http';
 import { Server } from 'socket.io';
-import { RoomServiceClient } from 'livekit-server-sdk';
+import { RoomServiceClient, EgressInfo } from 'livekit-server-sdk';
 import { createApp } from './app.js';
 import { verifyToken } from './auth/jwt.js';
 import { config } from './config/env.js';
 import { pool } from './database/pool.js';
+import { egressService } from './app.js';
+import { deliverCallback, buildCallbackPayload } from './callback.js';
+import { mapEgressStatusToJava } from './egress.js';
 
 const app = createApp();
 const server = http.createServer(app);
@@ -79,10 +82,18 @@ const questions = new Map<string, Question>();
 // LIVEKIT
 // ============================================================
 
+export function requireLiveKitEnv(name: string): string {
+  const value = process.env[name];
+  if (!value || !value.trim()) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  return value.trim();
+}
+
 const roomService = new RoomServiceClient(
-  process.env.LIVEKIT_URL ?? 'http://localhost:7880',
-  process.env.LIVEKIT_API_KEY ?? 'devkey',
-  process.env.LIVEKIT_API_SECRET ?? 'secretkeysecretkeysecretkey12'
+  requireLiveKitEnv('LIVEKIT_URL'),
+  requireLiveKitEnv('LIVEKIT_API_KEY'),
+  requireLiveKitEnv('LIVEKIT_API_SECRET')
 );
 
 // ============================================================
@@ -1188,11 +1199,102 @@ io.on('connection', (socket) => {
 // SERVER START
 // ============================================================
 
-server.listen(config.port, () => {
-  console.log(
-    `olympiad-live-classroom-node listening on ${config.port}`
-  );
-});
+function isMainModule(): boolean {
+  const entry = process.argv[1];
+  if (!entry) {
+    return false;
+  }
+
+  const basename = entry.split(/[/\\]/).pop() ?? '';
+  if (basename === 'server.js' || basename === 'server.ts') {
+    return true;
+  }
+
+  try {
+    return import.meta.url === new URL('file:///' + entry.replace(/\\/g, '/')).href;
+  } catch {
+    return false;
+  }
+}
+
+if (isMainModule()) {
+  server.listen(config.port, () => {
+    console.log(
+      `olympiad-live-classroom-node listening on ${config.port}`
+    );
+  });
+}
+
+// ============================================================
+// EGRESS STATUS POLLER
+// ============================================================
+// Periodically checks LiveKit Egress status for tracked jobs and
+// delivers lifecycle callbacks to Java when status changes.
+// Polling is used because no webhook endpoint is configured in Phase 2.
+// In production, webhooks from the Egress worker should replace polling.
+
+let pollerInterval: NodeJS.Timeout | null = null;
+
+async function pollEgressStatus(): Promise<void> {
+  const jobs = egressService.getAllJobs();
+  if (jobs.length === 0) {
+    return;
+  }
+
+  let livekitJobs: EgressInfo[];
+  try {
+    livekitJobs = await egressService.listEgress();
+  } catch (err) {
+    console.error('[Egress Poller] Failed to list Egress jobs:', err);
+    return;
+  }
+
+  const livekitByEgressId = new Map<string, EgressInfo>();
+  for (const info of livekitJobs) {
+    livekitByEgressId.set(info.egressId, info);
+  }
+
+  for (const job of jobs) {
+    const livekitInfo = livekitByEgressId.get(job.egressId);
+    if (!livekitInfo) {
+      continue;
+    }
+
+    const javaStatus = mapEgressStatusToJava(livekitInfo.status);
+    if (javaStatus === job.status) {
+      continue;
+    }
+
+    egressService.updateJob(job.egressId, { status: javaStatus });
+
+    const fileResult = livekitInfo.fileResults?.[0];
+    const payload = buildCallbackPayload(
+      job.classId,
+      job.recordingId,
+      job.egressId,
+      javaStatus,
+      livekitInfo.error || undefined,
+      fileResult?.filename ?? undefined,
+      undefined,
+      fileResult?.size ? Number(fileResult.size) : undefined,
+      fileResult?.duration ? Number(fileResult.duration) : undefined
+    );
+
+    try {
+      await deliverCallback(payload);
+    } catch {
+      // Callback failure — will be retried on next poll cycle.
+    }
+
+    if (javaStatus === 'COMPLETED' || javaStatus === 'FAILED') {
+      egressService.removeJob(job.egressId);
+    }
+  }
+}
+
+if (isMainModule()) {
+  pollerInterval = setInterval(pollEgressStatus, 10000);
+}
 
 // ============================================================
 // GRACEFUL SHUTDOWN
@@ -1200,6 +1302,11 @@ server.listen(config.port, () => {
 
 async function shutdown(signal: string) {
   console.log(`[Server] Received ${signal}. Shutting down...`);
+
+  if (pollerInterval) {
+    clearInterval(pollerInterval);
+    pollerInterval = null;
+  }
 
   for (const question of questions.values()) {
     if (question.timer) {

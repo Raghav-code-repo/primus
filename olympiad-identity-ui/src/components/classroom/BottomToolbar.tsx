@@ -6,6 +6,8 @@ import {
   Video,
   VideoOff,
   Monitor,
+  Circle,
+  StopCircle,
   LogOut,
   Hand,
   MessageCircle,
@@ -46,6 +48,9 @@ export interface BottomToolbarProps {
   mediaError?: string | null
   onClearMediaError?: () => void
   containerRef?: RefObject<HTMLDivElement | null>
+  isRecording?: boolean
+  recordingToggling?: boolean
+  onRecordToggle?: () => void
 }
 
 export function BottomToolbar({
@@ -73,6 +78,9 @@ export function BottomToolbar({
   onMediaError,
   mediaError,
   onClearMediaError,
+  isRecording = false,
+  recordingToggling = false,
+  onRecordToggle,
 }: BottomToolbarProps) {
   const { localParticipant } = useLocalParticipant()
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -198,6 +206,14 @@ export function BottomToolbar({
           label: 'Launch question',
         },
         {
+          key: 'record',
+          active: isRecording,
+          disabled: recordingToggling,
+          onClick: onRecordToggle ?? (() => {}),
+          icon: isRecording ? <StopCircle size={18} fill="red" /> : <Circle size={18} />,
+          label: isRecording ? 'Stop recording' : 'Start recording',
+        },
+        {
           key: 'settings',
           onClick: onOpenSettings ?? (() => {}),
           icon: <Settings size={18} />,
@@ -241,6 +257,9 @@ export function BottomToolbar({
     onLeave,
     isFullscreen,
     toggleFullscreen,
+    isRecording,
+    recordingToggling,
+    onRecordToggle,
   ])
 
   return (

@@ -414,3 +414,57 @@ export async function muteParticipant(classId: string, userId: string): Promise<
 export async function muteAllParticipants(classId: string): Promise<void> {
   await liveClassClient.post(`/api/live-classes/${classId}/participants/mute-all`)
 }
+
+/* ---------- Recording ---------- */
+
+export interface RecordingResponse {
+  recordingId: string
+  liveClassId: string
+  status: string
+  fileName?: string | null
+  contentType?: string | null
+  fileSizeBytes?: number | null
+  durationSeconds?: number | null
+  startedAt?: string | null
+  endedAt?: string | null
+  createdAt?: string | null
+}
+
+export interface RecordingStatusResponse {
+  recordingId: string
+  status: string
+}
+
+export async function startRecording(classId: string): Promise<RecordingResponse> {
+  const response = await liveClassClient.post<RecordingResponse>(
+    `/api/live-classes/${classId}/recordings/start`,
+  )
+  return response.data
+}
+
+export async function stopRecording(
+  classId: string,
+  recordingId: string,
+): Promise<RecordingResponse> {
+  const response = await liveClassClient.post<RecordingResponse>(
+    `/api/live-classes/${classId}/recordings/${encodeURIComponent(recordingId)}/stop`,
+  )
+  return response.data
+}
+
+export async function getRecordingStatus(
+  classId: string,
+  recordingId: string,
+): Promise<RecordingStatusResponse> {
+  const response = await liveClassClient.get<RecordingStatusResponse>(
+    `/api/live-classes/${classId}/recordings/${encodeURIComponent(recordingId)}/status`,
+  )
+  return response.data
+}
+
+export async function listRecordings(classId: string): Promise<RecordingResponse[]> {
+  const response = await liveClassClient.get<RecordingResponse[]>(
+    `/api/live-classes/${classId}/recordings`,
+  )
+  return response.data
+}

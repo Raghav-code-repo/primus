@@ -6,6 +6,7 @@ import com.olympiad.liveclass.security.LiveClassJwtAuthenticationFilter;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -51,11 +52,21 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**"
                         ).permitAll()
+                        // Internal service-to-service recording callback endpoint is
+                        // authenticated via x-internal-token in the controller, not via JWT.
+                        // Only the exact callback route is permitAll; all other internal
+                        // paths require authentication.
+                        .requestMatchers(HttpMethod.POST, "/api/internal/recordings/callback").permitAll()
                         // The WebSocket transport connection must be established
                         // before the STOMP CONNECT frame carries the Identity JWT.
                         // Authentication is enforced at the STOMP CONNECT level by
                         // StompAuthChannelInterceptor, not at the transport level.
                         .requestMatchers("/live-class-ws").permitAll()
+                        // Spring Boot forwards unhandled exceptions to /error. The
+                        // SecurityContext is cleared during that forward, so /error must
+                        // be permitAll so BasicErrorController can return the real error
+                        // instead of being masked by a 401 from the entry point.
+                        .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(

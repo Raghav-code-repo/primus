@@ -1,12 +1,19 @@
 package com.olympiad.liveclass.integration.config;
 
+import jakarta.validation.constraints.NotBlank;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "livekit")
 public class LiveKitProperties {
 
+    @NotBlank(message = "livekit.url is required")
     private String url;
+
+    @NotBlank(message = "livekit.api-key is required")
     private String apiKey;
+
+    @NotBlank(message = "livekit.api-secret is required")
     private String apiSecret;
     private String wsUrl;
     private long tokenTtlMillis = 1800000;

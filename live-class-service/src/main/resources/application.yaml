@@ -36,16 +36,15 @@ security:
     secret: ${JWT_SECRET:VGhpc0lzQVRlc3RTZWNyZXRLZXlGb3JPbHltcGlhZDEyMzQ1Ng==}
 
 livekit:
-  url: ${LIVEKIT_URL:ws://localhost:7880}
-  ws-url: ${LIVEKIT_WS_URL:ws://localhost:7880}
-  #api-key: ${LIVEKIT_API_KEY:devkey}
-  api-key: ${LIVEKIT_API_KEY:devkey}
-  api-secret: ${LIVEKIT_API_SECRET:secretkeysecretkeysecretkey12}
+  url: ${LIVEKIT_URL}
+  ws-url: ${LIVEKIT_WS_URL}
+  api-key: ${LIVEKIT_API_KEY}
+  api-secret: ${LIVEKIT_API_SECRET}
   token-ttl-millis: 1800000
 
 node-classroom:
   base-url: ${NODE_CLASSROOM_BASE_URL:http://localhost:8091}
-  internal-token: ${NODE_CLASSROOM_INTERNAL_TOKEN:dev-internal-token}
+  internal-token: ${NODE_CLASSROOM_INTERNAL_TOKEN}
 
 student-service:
   base-url: http://localhost:8082

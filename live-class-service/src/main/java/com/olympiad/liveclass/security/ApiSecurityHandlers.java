@@ -13,6 +13,10 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.io.IOException;
 
@@ -21,6 +25,8 @@ public class ApiSecurityHandlers
         implements AuthenticationEntryPoint, AccessDeniedHandler {
 
     private final ObjectMapper objectMapper;
+    private static final Logger log =
+        LoggerFactory.getLogger(ApiSecurityHandlers.class);
 
     public ApiSecurityHandlers(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
@@ -33,7 +39,29 @@ public class ApiSecurityHandlers
             HttpServletResponse response,
             AuthenticationException exception
     ) throws IOException {
+	Authentication authentication =
+        SecurityContextHolder.getContext().getAuthentication();
 
+Object originalException =
+        request.getAttribute("jakarta.servlet.error.exception");
+
+log.error(
+        "AUTH_ENTRY_POINT: method={}, uri={}, dispatcherType={}, "
+                + "originalUri={}, errorStatus={}, errorException={}, "
+                + "authenticated={}, authenticationType={}",
+        request.getMethod(),
+        request.getRequestURI(),
+        request.getDispatcherType(),
+        request.getAttribute("jakarta.servlet.error.request_uri"),
+        request.getAttribute("jakarta.servlet.error.status_code"),
+        originalException == null
+                ? null
+                : originalException.getClass().getName(),
+        authentication != null && authentication.isAuthenticated(),
+        authentication == null
+                ? null
+                : authentication.getClass().getName()
+);
         writeError(
                 request,
                 response,

@@ -1,0 +1,50 @@
+
+server:
+  port: 8084
+
+spring:
+  application:
+    name: live-class-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/live_class_db_test
+    username: olympiad_user
+    password: olympiad_password_2026
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:VGhpc0lzQVRlc3RTZWNyZXRLZXlGb3JPbHltcGlhZDEyMzQ1Ng==}
+
+livekit:
+  url: ${LIVEKIT_URL:ws://localhost:7880}
+  ws-url: ${LIVEKIT_WS_URL:ws://localhost:7880}
+  api-key: ${LIVEKIT_API_KEY:test-api-key}
+  api-secret: ${LIVEKIT_API_SECRET:test-api-secret-key-for-testing-123456}
+  token-ttl-millis: 1800000
+
+node-classroom:
+  base-url: ${NODE_CLASSROOM_BASE_URL:http://localhost:8091}
+  internal-token: ${NODE_CLASSROOM_INTERNAL_TOKEN:test-internal-token}
+
+student-service:
+  base-url: http://localhost:8082

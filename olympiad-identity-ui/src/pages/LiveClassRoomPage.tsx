@@ -19,6 +19,9 @@ import {
   lowerRaisedHand,
   muteParticipant,
   muteAllParticipants,
+  startRecording,
+  stopRecording,
+  listRecordings,
 } from '../api/classroomApi'
 import type { RaisedHand } from '../types/classroom'
 import { useToast } from '../hooks/useToast'
@@ -219,7 +222,7 @@ export function LiveClassRoomPage() {
         serverUrl={serverUrl}
         token={token}
         connect={true}
-        audio={false}
+        audio={true}
         video={false}
         onError={handleError}
         onMediaDeviceFailure={handleMediaDeviceFailure}
@@ -259,6 +262,9 @@ function LiveClassRoomContent({
   const [raisedHands, setRaisedHands] = useState<RaisedHand[]>([])
   const [_unreadCount, _setUnreadCount] = useState(0)
   const [questionError, setQuestionError] = useState<string | null>(null)
+  const [recordingId, setRecordingId] = useState<string | null>(null)
+  const [isRecording, setIsRecording] = useState(false)
+  const [recordingToggling, setRecordingToggling] = useState(false)
 
   const { localParticipant, isCameraEnabled, isMicrophoneEnabled, isScreenShareEnabled } = useLocalParticipant()
   const { socket, connected: socketConnected } = useClassroomSocket(classId)
@@ -299,6 +305,31 @@ function LiveClassRoomContent({
       localParticipant.off('localTrackUnpublished', handleLocalTrackUnpublished)
     }
   }, [localParticipant])
+
+  // Hydrate recording state from the server so the UI shows Stop (not Record)
+  // when a recording is already in an active lifecycle, and so a repeat page
+  // load does not accidentally start a duplicate Egress session.
+  useEffect(() => {
+    let mounted = true
+    const loadRecordingState = async () => {
+      try {
+        const recordings = await listRecordings(classId)
+        const active = recordings.find((r) =>
+          ['STARTING', 'ACTIVE', 'STOPPING'].includes(r.status),
+        )
+        if (mounted && active) {
+          setRecordingId(active.recordingId)
+          setIsRecording(true)
+        }
+      } catch {
+        // Non-fatal: list may be empty or unauthorized; the user can still start.
+      }
+    }
+    loadRecordingState()
+    return () => {
+      mounted = false
+    }
+  }, [classId])
 
   useEffect(() => {
     if (cameraEnabledRef.current !== isCameraEnabled) {
@@ -410,6 +441,38 @@ function LiveClassRoomContent({
     }
   }, [classId, isTeacher, toast])
 
+  const handleStartRecording = useCallback(async () => {
+    if (!isTeacher || recordingToggling) return
+    setRecordingToggling(true)
+    try {
+      const response = await startRecording(classId)
+      setRecordingId(response.recordingId)
+      setIsRecording(true)
+      toast({ title: 'Recording started', variant: 'success' })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to start recording.'
+      toast({ title: message, variant: 'error' })
+    } finally {
+      setRecordingToggling(false)
+    }
+  }, [classId, isTeacher, recordingToggling, toast])
+
+  const handleStopRecording = useCallback(async () => {
+    if (!isTeacher || !recordingId || recordingToggling) return
+    setRecordingToggling(true)
+    try {
+      await stopRecording(classId, recordingId)
+      setIsRecording(false)
+      setRecordingId(null)
+      toast({ title: 'Recording stopped', variant: 'success' })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to stop recording.'
+      toast({ title: message, variant: 'error' })
+    } finally {
+      setRecordingToggling(false)
+    }
+  }, [classId, isTeacher, recordingId, recordingToggling, toast])
+
   const participantCount = participants.length + 1
 
   return (
@@ -517,6 +580,9 @@ function LiveClassRoomContent({
         onMediaError={(m: string) => setQuestionError(m)}
         mediaError={mediaError}
         onClearMediaError={onClearMediaError}
+        isRecording={isRecording}
+        recordingToggling={recordingToggling}
+        onRecordToggle={isRecording ? handleStopRecording : handleStartRecording}
       />
     </div>
   )

@@ -12,6 +12,8 @@
 	</section>
 	<section name="MavenProjectImportWizardPage">
 		<list key="rootDirectory">
+			<item value="D:\ws\curriculum-catalog-service"/>
+			<item value="C:\Users\DELL\Downloads\curriculum-catalog-service\curriculum-catalog-service"/>
 			<item value="D:\ws\live-class-service"/>
 			<item value="D:\ws\identity-service"/>
 			<item value="D:\ws\student-service"/>
