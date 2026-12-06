@@ -10,6 +10,7 @@ export interface ApiEnvironment {
   VITE_STUDENT_API_URL?: string;
   VITE_CONTENT_API_URL?: string;
   VITE_LIVE_CLASS_API_URL?: string;
+  VITE_ACADEMIC_CATALOG_API_URL?: string;
 
   VITE_API_GATEWAY_URL?: string;
   VITE_USE_API_GATEWAY?: string;
@@ -20,6 +21,7 @@ export interface ApiEnvironment {
   VITE_GATEWAY_STUDENT_PATH?: string;
   VITE_GATEWAY_CONTENT_PATH?: string;
   VITE_GATEWAY_LIVE_CLASS_PATH?: string;
+  VITE_GATEWAY_ACADEMIC_CATALOG_PATH?: string;
 }
 
 export interface ApiConfiguration {
@@ -30,6 +32,7 @@ export interface ApiConfiguration {
   student: ServiceEndpoint;
   content: ServiceEndpoint;
   liveClass: ServiceEndpoint;
+  academicCatalog: ServiceEndpoint;
 }
 
 const API_PATH = {
@@ -38,6 +41,7 @@ const API_PATH = {
   student: "/api/students",
   content: "/api/content",
   liveClass: "/api/live-classes",
+  academicCatalog: "/api/v1",
 } as const;
 
 function normalizeBaseUrl(value?: string): string {
@@ -136,6 +140,12 @@ export function resolveApiConfiguration(env: ApiEnvironment): ApiConfiguration {
         normalizePathPrefix(env.VITE_GATEWAY_LIVE_CLASS_PATH),
         API_PATH.liveClass,
       ),
+
+      academicCatalog: createEndpoint(
+        gatewayUrl,
+        normalizePathPrefix(env.VITE_GATEWAY_ACADEMIC_CATALOG_PATH),
+        API_PATH.academicCatalog,
+      ),
     };
   }
 
@@ -182,6 +192,14 @@ export function resolveApiConfiguration(env: ApiEnvironment): ApiConfiguration {
       "",
       API_PATH.liveClass,
     ),
+
+    academicCatalog: createEndpoint(
+      normalizeBaseUrl(env.VITE_ACADEMIC_CATALOG_API_URL) ||
+        legacyBaseUrl ||
+        "http://localhost:8085",
+      "",
+      API_PATH.academicCatalog,
+    ),
   };
 }
 
@@ -191,6 +209,8 @@ const env: ApiEnvironment = {
   VITE_STUDENT_API_URL: import.meta.env.VITE_STUDENT_API_URL,
   VITE_CONTENT_API_URL: import.meta.env.VITE_CONTENT_API_URL,
   VITE_LIVE_CLASS_API_URL: import.meta.env.VITE_LIVE_CLASS_API_URL,
+  VITE_ACADEMIC_CATALOG_API_URL:
+    import.meta.env.VITE_ACADEMIC_CATALOG_API_URL,
 
   VITE_API_GATEWAY_URL: import.meta.env.VITE_API_GATEWAY_URL,
   VITE_USE_API_GATEWAY: import.meta.env.VITE_USE_API_GATEWAY,
@@ -201,6 +221,8 @@ const env: ApiEnvironment = {
   VITE_GATEWAY_STUDENT_PATH: import.meta.env.VITE_GATEWAY_STUDENT_PATH,
   VITE_GATEWAY_CONTENT_PATH: import.meta.env.VITE_GATEWAY_CONTENT_PATH,
   VITE_GATEWAY_LIVE_CLASS_PATH: import.meta.env.VITE_GATEWAY_LIVE_CLASS_PATH,
+  VITE_GATEWAY_ACADEMIC_CATALOG_PATH:
+    import.meta.env.VITE_GATEWAY_ACADEMIC_CATALOG_PATH,
 };
 
 export const apiConfiguration: ApiConfiguration = resolveApiConfiguration(env);
@@ -210,6 +232,7 @@ export const configurationIssues = [
   apiConfiguration.course.configurationError,
   apiConfiguration.student.configurationError,
   apiConfiguration.content.configurationError,
+  apiConfiguration.academicCatalog.configurationError,
 ].filter((issue): issue is string => issue !== null);
 
 export const configurationWarnings: string[] = apiConfiguration.useGateway

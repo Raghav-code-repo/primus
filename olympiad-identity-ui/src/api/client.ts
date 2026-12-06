@@ -220,6 +220,14 @@ export const liveClassClient: AxiosInstance = createApiClient(
   },
 )
 
+/** Academic Catalog Service client. */
+export const academicCatalogClient: AxiosInstance = createApiClient(
+  apiConfiguration.academicCatalog,
+  {
+    serviceName: 'Academic Catalog Service',
+  },
+)
+
 export type ApiRequestOptions = AxiosRequestConfig
 
 export function toApiErrorSafe(error: unknown): ApiError {

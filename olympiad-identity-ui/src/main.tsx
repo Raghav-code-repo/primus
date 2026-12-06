@@ -9,6 +9,7 @@ import "./styles/academy.css";
 import "./styles/olympiad-banner.css";
 import "./styles/dashboard.css";
 import "./styles/classroom.css";
+import "./styles/academic-catalog.css";
 import App from "./App.tsx";
 import { ThemeProvider } from "./theme/ThemeProvider";
 

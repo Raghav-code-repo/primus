@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 
 import { Alert } from '../components/Alert'
+import { Button } from '../components/ui/button'
 import { FormField } from '../components/FormField'
+import { Modal } from '../components/ui/modal'
+import { PageHeader } from '../components/PageHeader'
 import {
   createLiveClass,
   updateLiveClass,
@@ -46,6 +49,7 @@ export function CreateLiveClassPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [editError, setEditError] = useState<string | null>(null)
   const [editLoading, setEditLoading] = useState(isEdit)
+  const [showUnsavedChangesModal, setShowUnsavedChangesModal] = useState(false)
 
   const {
     courses,
@@ -75,7 +79,7 @@ export function CreateLiveClassPage() {
     reset,
     setError: setFieldError,
     clearErrors,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<LiveClassFormValues>({
     resolver: zodResolver(liveClassSchema),
     defaultValues: {
@@ -279,6 +283,19 @@ export function CreateLiveClassPage() {
     navigate('/live-classes', { replace: true })
   }
 
+  const handleBack = () => {
+    if (isDirty) {
+      setShowUnsavedChangesModal(true)
+    } else {
+      navigate('/dashboard', { replace: true })
+    }
+  }
+
+  const handleLeave = () => {
+    setShowUnsavedChangesModal(false)
+    navigate('/dashboard', { replace: true })
+  }
+
   const handleDelete = async () => {
     if (!isEdit || !id) {
       return
@@ -322,18 +339,18 @@ export function CreateLiveClassPage() {
 
   return (
     <div className="page">
-      <header className="page__header">
-        <div>
-          <p className="page__eyebrow">Live Class Service</p>
-          <h1 className="page__title">
-            {isEdit ? 'Edit live class' : 'Create live class'}
-          </h1>
-          <p className="page__title--sub">
-            Schedule and manage interactive online learning sessions.
-          </p>
-        </div>
-        <BackLink />
-      </header>
+      <nav aria-label="Breadcrumb">
+        <ol className="breadcrumb">
+          <li><Link to="/dashboard">Dashboard</Link></li>
+          <li><Link to="/live-classes">Live Classes</Link></li>
+          <li aria-current="page">{isEdit ? 'Edit' : 'Create'}</li>
+        </ol>
+      </nav>
+      <PageHeader
+        title={isEdit ? 'Edit Live Class' : 'Create Live Class'}
+        subtitle="Schedule a new live session for your students."
+        onBack={handleBack}
+      />
 
       {formError ? (
         <Alert variant="error" title="The live class could not be saved">
@@ -595,23 +612,32 @@ export function CreateLiveClassPage() {
           <p className="card__text" role="status">Loading…</p>
         </section>
       )}
-    </div>
-  )
-}
 
-function BackLink() {
-  const navigate = useNavigate()
-  return (
-    <a
-      href="/live-classes"
-      className="button button--ghost"
-      onClick={(event) => {
-        event.preventDefault()
-        navigate('/live-classes')
-      }}
-    >
-      Back to live classes
-    </a>
+      {/* Unsaved changes confirmation modal */}
+      <Modal
+        open={showUnsavedChangesModal}
+        onClose={() => setShowUnsavedChangesModal(false)}
+        title="Unsaved changes"
+        subtitle="You have unsaved changes. Are you sure you want to leave?"
+      >
+        <div className="modal__footer">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowUnsavedChangesModal(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={handleLeave}
+          >
+            Leave
+          </Button>
+        </div>
+      </Modal>
+    </div>
   )
 }
 

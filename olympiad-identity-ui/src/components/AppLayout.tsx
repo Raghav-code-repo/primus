@@ -10,7 +10,7 @@ export function AppLayout() {
   return (
     <div className="app-shell">
       <Navbar />
-      <main className="app-main">
+      <main className="app-main" id="main-content">
         {configurationIssues.length > 0 ? (
           <Alert variant="error" title="The frontend is not configured correctly">
             <ul className="alert__list">

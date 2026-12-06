@@ -144,11 +144,15 @@ export function DashboardSidebar({
           ) : null}
 
           {items.map((item) => {
-            const icon = getIconForRoute(item.to);
+            // Parent items with children are not rendered in this sidebar.
+            if (item.children) {
+              return null;
+            }
+            const icon = getIconForRoute(item.to ?? "");
             return (
               <NavLink
-                key={item.to}
-                to={item.to}
+                key={item.to ?? item.label}
+                to={item.to ?? ""}
                 end={item.end}
                 className={({ isActive }) =>
                   `edulearn-sidebar__link ${isActive ? "active" : ""}`

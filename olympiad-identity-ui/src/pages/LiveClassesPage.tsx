@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   listLiveClasses,
   cancelLiveClass,
@@ -10,6 +10,7 @@ import { courseApi } from '../api/courseApi'
 import { useAuth } from '../auth/useAuth'
 import { hasRole, ROLE_STUDENT } from '../auth/roles'
 import { EmptyState } from '../components/EmptyState'
+import { PageHeader } from '../components/PageHeader'
 import { useToast } from '../hooks/useToast'
 import type { Course } from '../types/course'
 
@@ -142,29 +143,30 @@ export function LiveClassesPage() {
 
   return (
     <div className="page-container">
-      <header className="page-header">
-        <div>
-          <h1>Live Classes</h1>
-          <p>Schedule and manage interactive online learning sessions.</p>
-        </div>
-        <div className="card__actions">
-          {canCreate ? (
-            <a
-              href="/live-classes/create"
-              className="button button--primary"
-              onClick={(event) => {
-                event.preventDefault()
-                navigate('/live-classes/create')
-              }}
-            >
-              Create Live Class
-            </a>
-          ) : null}
-          <button onClick={loadClasses} disabled={loading}>
-            {loading ? 'Refreshing…' : 'Refresh'}
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow="Live Classes"
+        title="Live Classes"
+        subtitle="View and manage your scheduled live sessions."
+        actions={
+          <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
+            {canCreate ? (
+              <Link
+                to="/live-classes/create"
+                className="button button--primary"
+                onClick={(event) => {
+                  event.preventDefault()
+                  navigate('/live-classes/create')
+                }}
+              >
+                Create Live Class
+              </Link>
+            ) : null}
+            <button onClick={loadClasses} disabled={loading}>
+              {loading ? 'Refreshing…' : 'Refresh'}
+            </button>
+          </div>
+        }
+      />
       {error ? (
         <EmptyState
           title="Unable to load live classes"

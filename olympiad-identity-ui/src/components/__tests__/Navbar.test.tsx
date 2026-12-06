@@ -12,6 +12,12 @@ import {
 } from '../../test/utils'
 import type { AuthUserProfile } from '../../types/auth'
 
+// jsdom does not implement window.matchMedia; mock it for the Navbar component
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+})
+
 function profileWith(roles: string[]): AuthUserProfile {
   return { ...TEST_PROFILE, roles }
 }

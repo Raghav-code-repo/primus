@@ -126,6 +126,33 @@ const ContentManagementPage = lazy(
   () => import("../pages/ContentManagementPage"),
 );
 
+/**
+ * Academic Catalog pages.
+ *
+ * All Academic Catalog routes require the ROLE_ADMIN role. The pages are
+ * lazy-loaded to keep the initial bundle small.
+ */
+const FoundationSetupPage = lazy(() =>
+  import("../pages/admin/academic-catalog/FoundationSetupPage").then((module) => ({
+    default: module.FoundationSetupPage,
+  })),
+);
+const ContentLibraryPage = lazy(() =>
+  import("../pages/admin/academic-catalog/ContentLibraryPage").then((module) => ({
+    default: module.ContentLibraryPage,
+  })),
+);
+const CurriculumStudioPage = lazy(() =>
+  import("../pages/admin/academic-catalog/CurriculumStudioPage").then((module) => ({
+    default: module.CurriculumStudioPage,
+  })),
+);
+const AcademicCatalogReportsPage = lazy(() =>
+  import("../pages/admin/academic-catalog/AcademicCatalogReportsPage").then(
+    (module) => ({ default: module.AcademicCatalogReportsPage }),
+  ),
+);
+
 const ProfilePage = lazy(() =>
   import("../pages/ProfilePage").then((module) => ({
     default: module.ProfilePage,
@@ -326,6 +353,44 @@ export function AppRoutes() {
             element={
               <RequireRole role={ROLE_ADMIN}>
                 <ContentManagementPage />
+              </RequireRole>
+            }
+          />
+
+          {/* Academic Catalog */}
+
+          <Route
+            path="/admin/academic-catalog/foundation-setup"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <FoundationSetupPage />
+              </RequireRole>
+            }
+          />
+
+          <Route
+            path="/admin/academic-catalog/content-library"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <ContentLibraryPage />
+              </RequireRole>
+            }
+          />
+
+          <Route
+            path="/admin/academic-catalog/curriculum-studio"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <CurriculumStudioPage />
+              </RequireRole>
+            }
+          />
+
+          <Route
+            path="/admin/academic-catalog/reports"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <AcademicCatalogReportsPage />
               </RequireRole>
             }
           />
