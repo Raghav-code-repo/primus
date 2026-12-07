@@ -7,10 +7,34 @@ import {
 } from 'react'
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import {
-  Layout,
-  GraduationCap,
-  Presentation,
+  LayoutDashboard,
+  Bell,
+  ShieldCheck,
+  Users,
   Shield,
+  Library,
+  GraduationCap,
+  BookOpen,
+  Layers,
+  BookMarked,
+  FolderTree,
+  ListTree,
+  GitBranch,
+  School,
+  ClipboardList,
+  FilePenLine,
+  Files,
+  FileText,
+  History,
+  CircleHelp,
+  BookOpenCheck,
+  Presentation,
+  Blocks,
+  CalendarClock,
+  CalendarDays,
+  UserPlus,
+  UsersRound,
+  Layout,
   User,
   LogOut,
   ChevronDown,
@@ -23,6 +47,7 @@ import {
   Key,
   Book,
   BarChart,
+  Plus,
 } from 'lucide-react'
 
 import { useAuth } from '../auth/useAuth'
@@ -33,10 +58,34 @@ import { ThemeToggle } from './ThemeToggle'
 import { Tooltip } from './ui/tooltip'
 
 const ICONS: Record<string, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
-  Layout,
-  GraduationCap,
-  Presentation,
+  LayoutDashboard,
+  Bell,
+  ShieldCheck,
+  Users,
   Shield,
+  Library,
+  GraduationCap,
+  BookOpen,
+  Layers,
+  BookMarked,
+  FolderTree,
+  ListTree,
+  GitBranch,
+  School,
+  ClipboardList,
+  FilePenLine,
+  Files,
+  FileText,
+  History,
+  CircleHelp,
+  BookOpenCheck,
+  Presentation,
+  Blocks,
+  CalendarClock,
+  CalendarDays,
+  UserPlus,
+  UsersRound,
+  Layout,
   User,
   LogOut,
   ChevronDown,
@@ -49,6 +98,7 @@ const ICONS: Record<string, React.ComponentType<{ size?: number; strokeWidth?: n
   Key,
   Book,
   BarChart,
+  Plus,
 }
 
 function Icon({
@@ -253,6 +303,18 @@ export function Navbar() {
     return window.matchMedia('(pointer: coarse)').matches
   }, [])
 
+  // Lock body scroll when mobile drawer is open
+  useEffect(() => {
+    if (menuOpen) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = ''
+    }
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [menuOpen])
+
   /* ── Group dropdown trigger keyboard handler ────────────────────── */
   const handleGroupKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLButtonElement>, label: string) => {
@@ -263,6 +325,12 @@ export function Navbar() {
       }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
+        const itemWithTo = items.find((i) => i.isGroup && i.label === label)
+        if (itemWithTo?.to) {
+          navigate(itemWithTo.to)
+          setOpenGroup(null)
+          return
+        }
         if (isCoarsePointer) {
           setOpenGroup((prev) => (prev === label ? null : label))
         } else {
@@ -436,6 +504,11 @@ export function Navbar() {
                   className={`navbar__group-trigger ${open ? 'navbar__group-trigger--open' : ''} ${active ? 'navbar__group-trigger--active' : ''}`}
                   onClick={(e) => {
                     e.stopPropagation()
+                    if (item.to) {
+                      navigate(item.to)
+                      setOpenGroup(null)
+                      return
+                    }
                     if (isCoarsePointer) {
                       setOpenGroup((prev) => (prev === item.label ? null : item.label))
                     } else {
@@ -476,7 +549,9 @@ export function Navbar() {
                         to={child.to ?? ''}
                         end={child.end}
                         onClick={(e) => {
-                          e.stopPropagation()
+                          e.preventDefault()
+                          const target = child.to ?? ''
+                          navigate(target)
                           closeAllDropdowns()
                         }}
                         onKeyDown={(e) => handleItemKeyDown(e, item.label)}

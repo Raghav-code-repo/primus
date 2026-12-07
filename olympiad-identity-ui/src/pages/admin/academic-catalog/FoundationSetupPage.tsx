@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import { FoundationWizard } from '../../../components/academic-catalog/FoundationWizard'
 import { ProgramManagement } from '../../../components/academic-catalog/ProgramManagement'
@@ -16,7 +17,9 @@ const SECTIONS: { key: Section; label: string; stepIndex: number }[] = [
 ]
 
 export function FoundationSetupPage() {
-  const [activeSection, setActiveSection] = useState<Section>('programs')
+  const [searchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab') as Section | null
+  const [activeSection, setActiveSection] = useState<Section>(tabParam || 'programs')
   const [programCount, setProgramCount] = useState<number | null>(null)
   const [gradeCount, setGradeCount] = useState<number | null>(null)
   const [loadingCounts, setLoadingCounts] = useState(true)

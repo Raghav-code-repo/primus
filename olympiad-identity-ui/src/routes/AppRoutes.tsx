@@ -91,6 +91,18 @@ const CourseManagementPage = lazy(() =>
   })),
 );
 
+const ModulesPage = lazy(() =>
+  import("../pages/admin/courses/ModulesPage").then((module) => ({
+    default: module.ModulesPage,
+  })),
+);
+
+const LessonsPage = lazy(() =>
+  import("../pages/admin/courses/LessonsPage").then((module) => ({
+    default: module.LessonsPage,
+  })),
+);
+
 const CourseManagementDetailPage = lazy(() =>
   import("../pages/CourseManagementDetailPage").then((module) => ({
     default: module.CourseManagementDetailPage,
@@ -127,30 +139,100 @@ const ContentManagementPage = lazy(
 );
 
 /**
- * Academic Catalog pages.
+ * Catalog pages.
  *
- * All Academic Catalog routes require the ROLE_ADMIN role. The pages are
+ * All Catalog routes require the ROLE_ADMIN role. The pages are
  * lazy-loaded to keep the initial bundle small.
  */
+const CatalogProgramsPage = lazy(() =>
+  import("../pages/catalog/ProgramsPage").then((module) => ({
+    default: module.CatalogProgramsPage,
+  })),
+);
+const CatalogGradesPage = lazy(() =>
+  import("../pages/catalog/GradesPage").then((module) => ({
+    default: module.CatalogGradesPage,
+  })),
+);
+const CatalogSubjectsPage = lazy(() =>
+  import("../pages/catalog/SubjectsPage").then((module) => ({
+    default: module.CatalogSubjectsPage,
+  })),
+);
+// Backward-compatible Foundation Setup page (combined Programs/Grades/Subjects tabs)
 const FoundationSetupPage = lazy(() =>
   import("../pages/admin/academic-catalog/FoundationSetupPage").then((module) => ({
     default: module.FoundationSetupPage,
   })),
 );
-const ContentLibraryPage = lazy(() =>
-  import("../pages/admin/academic-catalog/ContentLibraryPage").then((module) => ({
-    default: module.ContentLibraryPage,
+const CatalogTopicsPage = lazy(() =>
+  import("../pages/catalog/TopicsPage").then((module) => ({
+    default: module.CatalogTopicsPage,
   })),
 );
-const CurriculumStudioPage = lazy(() =>
-  import("../pages/admin/academic-catalog/CurriculumStudioPage").then((module) => ({
-    default: module.CurriculumStudioPage,
+const CatalogCurriculumsPage = lazy(() =>
+  import("../pages/catalog/CurriculumsPage").then((module) => ({
+    default: module.CatalogCurriculumsPage,
   })),
 );
-const AcademicCatalogReportsPage = lazy(() =>
-  import("../pages/admin/academic-catalog/AcademicCatalogReportsPage").then(
-    (module) => ({ default: module.AcademicCatalogReportsPage }),
-  ),
+const CatalogCurriculumTopicsPage = lazy(() =>
+  import("../pages/catalog/CurriculumTopicsPage").then((module) => ({
+    default: module.CatalogCurriculumTopicsPage,
+  })),
+);
+const CatalogCurriculumSubtopicsPage = lazy(() =>
+  import("../pages/catalog/CurriculumSubtopicsPage").then((module) => ({
+    default: module.CatalogCurriculumSubtopicsPage,
+  })),
+);
+
+/**
+ * Onboarding pages.
+ *
+ * All Onboarding routes require the ROLE_ADMIN role. The pages are
+ * lazy-loaded to keep the initial bundle small.
+ */
+const StudentListPage = lazy(() =>
+  import("../pages/onboarding/StudentListPage").then((module) => ({
+    default: module.StudentListPage,
+  })),
+);
+const TeacherListPage = lazy(() =>
+  import("../pages/onboarding/TeacherListPage").then((module) => ({
+    default: module.TeacherListPage,
+  })),
+);
+const CoordinatorListPage = lazy(() =>
+  import("../pages/onboarding/CoordinatorListPage").then((module) => ({
+    default: module.CoordinatorListPage,
+  })),
+);
+
+/**
+ * Reports pages.
+ *
+ * All Reports routes require the ROLE_ADMIN role. The pages are
+ * lazy-loaded to keep the initial bundle small.
+ */
+const ReportsOverviewPage = lazy(() =>
+  import("../pages/reports/ReportsOverviewPage").then((module) => ({
+    default: module.ReportsOverviewPage,
+  })),
+);
+const ReportsStudentsPage = lazy(() =>
+  import("../pages/reports/ReportsStudentsPage").then((module) => ({
+    default: module.ReportsStudentsPage,
+  })),
+);
+const ReportsCoursesPage = lazy(() =>
+  import("../pages/reports/ReportsCoursesPage").then((module) => ({
+    default: module.ReportsCoursesPage,
+  })),
+);
+const ReportsContentPage = lazy(() =>
+  import("../pages/reports/ReportsContentPage").then((module) => ({
+    default: module.ReportsContentPage,
+  })),
 );
 
 const ProfilePage = lazy(() =>
@@ -329,6 +411,24 @@ export function AppRoutes() {
           />
 
           <Route
+            path="/admin/courses/modules"
+            element={
+              <RequirePermission permission={PERMISSION_COURSE_READ}>
+                <ModulesPage />
+              </RequirePermission>
+            }
+          />
+
+          <Route
+            path="/admin/courses/lessons"
+            element={
+              <RequirePermission permission={PERMISSION_COURSE_READ}>
+                <LessonsPage />
+              </RequirePermission>
+            }
+          />
+
+          <Route
             path="/admin/courses/:id"
             element={
               <RequirePermission permission={PERMISSION_COURSE_READ}>
@@ -357,8 +457,7 @@ export function AppRoutes() {
             }
           />
 
-          {/* Academic Catalog */}
-
+          {/* Backward-compatible Foundation Setup (combined Programs/Grades/Subjects tabs) */}
           <Route
             path="/admin/academic-catalog/foundation-setup"
             element={
@@ -368,29 +467,134 @@ export function AppRoutes() {
             }
           />
 
+          {/* Catalog routes (root-level /catalog/* paths) */}
+
+          <Route path="/catalog" element={<Navigate to="/catalog/programs" replace />} />
           <Route
-            path="/admin/academic-catalog/content-library"
+            path="/catalog/programs"
             element={
               <RequireRole role={ROLE_ADMIN}>
-                <ContentLibraryPage />
+                <CatalogProgramsPage />
               </RequireRole>
             }
           />
 
           <Route
-            path="/admin/academic-catalog/curriculum-studio"
+            path="/catalog/grades"
             element={
               <RequireRole role={ROLE_ADMIN}>
-                <CurriculumStudioPage />
+                <CatalogGradesPage />
               </RequireRole>
             }
           />
 
           <Route
-            path="/admin/academic-catalog/reports"
+            path="/catalog/subjects"
             element={
               <RequireRole role={ROLE_ADMIN}>
-                <AcademicCatalogReportsPage />
+                <CatalogSubjectsPage />
+              </RequireRole>
+            }
+          />
+
+          <Route
+            path="/catalog/topics"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <CatalogTopicsPage />
+              </RequireRole>
+            }
+          />
+
+          <Route
+            path="/catalog/subtopics"
+            element={<Navigate to="/catalog/topics?tab=subtopics" replace />}
+          />
+
+          <Route
+            path="/catalog/curriculums"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <CatalogCurriculumsPage />
+              </RequireRole>
+            }
+          />
+
+          <Route
+            path="/catalog/curriculum-topics"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <CatalogCurriculumTopicsPage />
+              </RequireRole>
+            }
+          />
+
+          <Route
+            path="/catalog/curriculum-subtopics"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <CatalogCurriculumSubtopicsPage />
+              </RequireRole>
+            }
+          />
+
+          {/* Onboarding routes */}
+          <Route
+            path="/admin/onboarding/student"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <StudentListPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/onboarding/teacher"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <TeacherListPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/onboarding/coordinator"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <CoordinatorListPage />
+              </RequireRole>
+            }
+          />
+
+          {/* Reports routes */}
+          <Route path="/admin/reports" element={<Navigate to="/admin/reports/overview" replace />} />
+          <Route
+            path="/admin/reports/overview"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <ReportsOverviewPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/reports/students"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <ReportsStudentsPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/reports/courses"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <ReportsCoursesPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/reports/content"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <ReportsContentPage />
               </RequireRole>
             }
           />

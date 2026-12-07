@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Plus, Edit3, Trash2, ArrowUp, ArrowDown, Save, Check } from 'lucide-react'
 
 import { Button } from '../../../components/ui/button'
@@ -49,7 +50,11 @@ interface SyllabusSubtopic extends CurriculumSubtopic {
 
 export function CurriculumStudioPage() {
   const { toast } = useToast()
-  const [viewMode, setViewMode] = useState<ViewMode>('curriculum-list')
+  const [searchParams] = useSearchParams()
+  const viewParam = searchParams.get('view')
+  const [viewMode, setViewMode] = useState<ViewMode>(
+    viewParam === 'builder' ? 'syllabus-builder' : 'curriculum-list',
+  )
   const [curriculums, setCurriculums] = useState<CurriculumVersion[]>([])
   const [programs, setPrograms] = useState<Program[]>([])
   const [grades, setGrades] = useState<Grade[]>([])

@@ -66,8 +66,8 @@
   --space-6: 32px;
   --space-7: 48px;
 
-  --brand-gradient: linear-gradient(150deg, #4f46e5 0%, #7c3aed 55%, #8b5cf6 100%);
-  --panel-gradient: linear-gradient(150deg, #4f46e5 0%, #7c3aed 55%, #4338ca 100%);
+  --brand-gradient: linear-gradient(135deg, #0369a1 0%, #0284c7 50%, #0ea5e9 100%);
+  --panel-gradient: linear-gradient(150deg, #0369a1 0%, #0284c7 55%, #0ea5e9 100%);
 
   font-family: var(--font-sans);
   font-size: 16px;
