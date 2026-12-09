@@ -185,6 +185,11 @@ const CatalogCurriculumSubtopicsPage = lazy(() =>
     default: module.CatalogCurriculumSubtopicsPage,
   })),
 );
+const CurriculumStudioPage = lazy(() =>
+  import("../pages/admin/academic-catalog/CurriculumStudioPage").then((module) => ({
+    default: module.CurriculumStudioPage,
+  })),
+);
 
 /**
  * Onboarding pages.
@@ -534,6 +539,15 @@ export function AppRoutes() {
             element={
               <RequireRole role={ROLE_ADMIN}>
                 <CatalogCurriculumSubtopicsPage />
+              </RequireRole>
+            }
+          />
+
+          <Route
+            path="/catalog/curriculum-studio"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <CurriculumStudioPage />
               </RequireRole>
             }
           />

@@ -171,6 +171,10 @@ export const createCurriculumVersionSchema = z.object({
   }),
 })
 
+export const catalogStatusSchema = z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED'] as const, {
+  errorMap: () => ({ message: 'Select a valid status' }),
+})
+
 export const createCurriculumTopicSchema = z.object({
   curriculumVersionId: z.string().uuid('Invalid curriculum version ID'),
   topicId: z
@@ -180,6 +184,8 @@ export const createCurriculumTopicSchema = z.object({
     .number({ required_error: 'Display order is required' })
     .int('Display order must be a whole number')
     .min(1, 'Display order must be at least 1'),
+  description: z.string().trim().optional().or(z.literal('')),
+  status: catalogStatusSchema.optional(),
 })
 
 export const createCurriculumSubtopicSchema = z.object({
@@ -191,6 +197,8 @@ export const createCurriculumSubtopicSchema = z.object({
     .number({ required_error: 'Display order is required' })
     .int('Display order must be a whole number')
     .min(1, 'Display order must be at least 1'),
+  description: z.string().trim().optional().or(z.literal('')),
+  status: catalogStatusSchema.optional(),
 })
 
 export type CurriculumFormValues = z.infer<typeof createCurriculumVersionSchema>
@@ -221,6 +229,8 @@ export function mapCurriculumTopicFormToRequest(
     curriculumVersionId: values.curriculumVersionId,
     topicId: values.topicId,
     displayOrder: values.displayOrder,
+    description: values.description || undefined,
+    status: values.status,
   }
 }
 
@@ -231,6 +241,8 @@ export function mapCurriculumSubtopicFormToRequest(
     curriculumTopicId: values.curriculumTopicId,
     subtopicId: values.subtopicId,
     displayOrder: values.displayOrder,
+    description: values.description || undefined,
+    status: values.status,
   }
 }
 

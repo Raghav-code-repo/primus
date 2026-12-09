@@ -76,18 +76,39 @@ export function buildNavigation({
     hasPermission(PERMISSION_LIVE_CLASS_READ);
 
   // 1. Dashboard
-  items.push({ id: "dashboard", label: "Dashboard", to: "/dashboard", end: true, icon: "LayoutDashboard" });
+  items.push({
+    id: "dashboard",
+    label: "Dashboard",
+    to: "/dashboard",
+    end: true,
+    icon: "LayoutDashboard",
+  });
 
   // 2. Notifications
-  items.push({ id: "notifications", label: "Notifications", to: "/notifications", icon: "Bell" });
+  items.push({
+    id: "notifications",
+    label: "Notifications",
+    to: "/notifications",
+    icon: "Bell",
+  });
 
   // 3. Access Control
   const accessControlChildren: NavigationItem[] = [];
   if (isAdmin(roles) || hasPermission(PERMISSION_USER_READ)) {
-    accessControlChildren.push({ id: "users", label: "Users", to: "/admin/users", icon: "Users" });
+    accessControlChildren.push({
+      id: "users",
+      label: "Users",
+      to: "/admin/users",
+      icon: "Users",
+    });
   }
   if (isAdmin(roles) || hasPermission(PERMISSION_MANAGE)) {
-    accessControlChildren.push({ id: "roles-permissions", label: "Roles & Permissions", to: "/admin/roles", icon: "Shield" });
+    accessControlChildren.push({
+      id: "roles-permissions",
+      label: "Roles & Permissions",
+      to: "/admin/roles",
+      icon: "Shield",
+    });
   }
   if (accessControlChildren.length > 0) {
     items.push({
@@ -106,9 +127,19 @@ export function buildNavigation({
   const foundationChildren: NavigationItem[] = [];
   if (isAdmin(roles)) {
     foundationChildren.push(
-      { id: "programs", label: "Programs", to: "/catalog/programs", icon: "BookOpen" },
+      {
+        id: "programs",
+        label: "Programs",
+        to: "/catalog/programs",
+        icon: "BookOpen",
+      },
       { id: "grades", label: "Grades", to: "/catalog/grades", icon: "Layers" },
-      { id: "subjects", label: "Subjects", to: "/catalog/subjects", icon: "BookMarked" },
+      {
+        id: "subjects",
+        label: "Subjects",
+        to: "/catalog/subjects",
+        icon: "BookMarked",
+      },
     );
   }
   if (foundationChildren.length > 0) {
@@ -126,8 +157,18 @@ export function buildNavigation({
   const contentLibraryChildren: NavigationItem[] = [];
   if (isAdmin(roles)) {
     contentLibraryChildren.push(
-      { id: "topics", label: "Topics", to: "/catalog/topics", icon: "ListTree" },
-      { id: "subtopics", label: "Subtopics", to: "/catalog/topics?tab=subtopics", icon: "GitBranch" },
+      {
+        id: "topics",
+        label: "Topics",
+        to: "/catalog/topics",
+        icon: "ListTree",
+      },
+      {
+        id: "subtopics",
+        label: "Subtopics",
+        to: "/catalog/topics?tab=subtopics",
+        icon: "GitBranch",
+      },
     );
   }
   if (contentLibraryChildren.length > 0) {
@@ -144,9 +185,12 @@ export function buildNavigation({
   // Curriculum Studio
   const curriculumChildren: NavigationItem[] = [];
   if (isAdmin(roles)) {
-    curriculumChildren.push(
-      { id: "syllabus", label: "Syllabus", to: "/catalog/curriculums?tab=syllabus", icon: "ClipboardList" },
-    );
+    curriculumChildren.push({
+      id: "syllabus-directory",
+      label: "Syllabus Directory",
+      to: "/catalog/curriculum-studio",
+      icon: "ClipboardList",
+    });
     // Syllabus Builder with nested Topics/Subtopics
     curriculumChildren.push({
       id: "syllabus-builder",
@@ -155,8 +199,18 @@ export function buildNavigation({
       isGroup: true,
       icon: "FilePenLine",
       children: [
-        { id: "curriculum-topics", label: "Curriculum Topics", to: "/catalog/curriculum-topics", icon: "ListTree" },
-        { id: "curriculum-subtopics", label: "Curriculum Subtopics", to: "/catalog/curriculum-subtopics", icon: "GitBranch" },
+        {
+          id: "curriculum-topics",
+          label: "Curriculum Topics",
+          to: "/catalog/curriculum-topics",
+          icon: "ListTree",
+        },
+        {
+          id: "curriculum-subtopics",
+          label: "Curriculum Subtopics",
+          to: "/catalog/curriculum-subtopics",
+          icon: "GitBranch",
+        },
       ],
     });
   }
@@ -184,21 +238,27 @@ export function buildNavigation({
   // 5. Content
   const contentChildren: NavigationItem[] = [];
   if (isAdmin(roles)) {
-    contentChildren.push(
-      { id: "course-content", label: "Course Content", to: "/admin/content", icon: "FileText" },
-    );
+    contentChildren.push({
+      id: "course-content",
+      label: "Course Content",
+      to: "/admin/content",
+      icon: "FileText",
+    });
   }
   // Versions - no existing route, propose /admin/content/versions
-  if (isAdmin(roles)) {
+  /*if (isAdmin(roles)) {
     contentChildren.push(
       { id: "content-versions", label: "Versions", to: "/admin/content/versions", icon: "History" },
     );
-  }
+  }*/
   // Question Bank - no existing route, propose /admin/question-bank
   if (isAdmin(roles)) {
-    contentChildren.push(
-      { id: "question-bank", label: "Question Bank", to: "/admin/question-bank", icon: "CircleHelp" },
-    );
+    contentChildren.push({
+      id: "question-bank",
+      label: "Question Bank",
+      to: "/admin/question-bank",
+      icon: "CircleHelp",
+    });
   }
   if (contentChildren.length > 0) {
     items.push({
@@ -213,39 +273,57 @@ export function buildNavigation({
   // 6. Course
   const courseChildren: NavigationItem[] = [];
   if (canManageCourses) {
-    courseChildren.push(
-      { id: "course-management", label: "Course Management", to: "/admin/courses", icon: "Presentation" },
-    );
+    courseChildren.push({
+      id: "course-management",
+      label: "Course Management",
+      to: "/admin/courses",
+      icon: "Presentation",
+    });
   }
   // Modules - no existing route, propose /admin/courses/modules
   if (canManageCourses) {
-    courseChildren.push(
-      { id: "modules", label: "Modules", to: "/admin/courses/modules", icon: "Blocks" },
-    );
+    courseChildren.push({
+      id: "modules",
+      label: "Modules",
+      to: "/admin/courses/modules",
+      icon: "Blocks",
+    });
   }
   // Lessons - no existing route, propose /admin/courses/lessons
   if (canManageCourses) {
-    courseChildren.push(
-      { id: "lessons", label: "Lessons", to: "/admin/courses/lessons", icon: "BookOpen" },
-    );
+    courseChildren.push({
+      id: "lessons",
+      label: "Lessons",
+      to: "/admin/courses/lessons",
+      icon: "BookOpen",
+    });
   }
   // Course Scheduling - no existing route, propose /admin/course-scheduling
   if (canManageCourses || canManageLiveClasses) {
-    courseChildren.push(
-      { id: "course-scheduling", label: "Course Scheduling", to: "/admin/course-scheduling", icon: "CalendarClock" },
-    );
+    courseChildren.push({
+      id: "course-scheduling",
+      label: "Course Scheduling",
+      to: "/admin/course-scheduling",
+      icon: "CalendarClock",
+    });
   }
   // Calendar - no existing route, propose /admin/calendar
   if (canManageCourses || canManageLiveClasses) {
-    courseChildren.push(
-      { id: "calendar", label: "Calendar", to: "/admin/calendar", icon: "CalendarDays" },
-    );
+    courseChildren.push({
+      id: "calendar",
+      label: "Calendar",
+      to: "/admin/calendar",
+      icon: "CalendarDays",
+    });
   }
   // Live Classes (existing, keep under Course)
   if (canManageLiveClasses) {
-    courseChildren.push(
-      { id: "live-classes", label: "Live Classes", to: "/live-classes", icon: "Monitor" },
-    );
+    courseChildren.push({
+      id: "live-classes",
+      label: "Live Classes",
+      to: "/live-classes",
+      icon: "Monitor",
+    });
     if (hasPermission(PERMISSION_LIVE_CLASS_CREATE)) {
       courseChildren.push({
         id: "create-live-class",
@@ -269,9 +347,24 @@ export function buildNavigation({
   const onboardingChildren: NavigationItem[] = [];
   if (isAdmin(roles)) {
     onboardingChildren.push(
-      { id: "onboard-student", label: "Student", to: "/admin/onboarding/student", icon: "GraduationCap" },
-      { id: "onboard-teacher", label: "Teacher", to: "/admin/onboarding/teacher", icon: "Presentation" },
-      { id: "onboard-coordinator", label: "Coordinator", to: "/admin/onboarding/coordinator", icon: "UsersRound" },
+      {
+        id: "onboard-student",
+        label: "Student",
+        to: "/admin/onboarding/student",
+        icon: "GraduationCap",
+      },
+      {
+        id: "onboard-teacher",
+        label: "Teacher",
+        to: "/admin/onboarding/teacher",
+        icon: "Presentation",
+      },
+      {
+        id: "onboard-coordinator",
+        label: "Coordinator",
+        to: "/admin/onboarding/coordinator",
+        icon: "UsersRound",
+      },
     );
   }
   if (onboardingChildren.length > 0) {
@@ -288,10 +381,30 @@ export function buildNavigation({
   const reportsChildren: NavigationItem[] = [];
   if (isAdmin(roles)) {
     reportsChildren.push(
-      { id: "reports-overview", label: "Overview", to: "/admin/reports/overview", icon: "Layout" },
-      { id: "reports-students", label: "Students", to: "/admin/reports/students", icon: "User" },
-      { id: "reports-courses", label: "Courses", to: "/admin/reports/courses", icon: "BookOpen" },
-      { id: "reports-content", label: "Content", to: "/admin/reports/content", icon: "Library" },
+      {
+        id: "reports-overview",
+        label: "Overview",
+        to: "/admin/reports/overview",
+        icon: "Layout",
+      },
+      {
+        id: "reports-students",
+        label: "Students",
+        to: "/admin/reports/students",
+        icon: "User",
+      },
+      {
+        id: "reports-courses",
+        label: "Courses",
+        to: "/admin/reports/courses",
+        icon: "BookOpen",
+      },
+      {
+        id: "reports-content",
+        label: "Content",
+        to: "/admin/reports/content",
+        icon: "Library",
+      },
     );
   }
   if (reportsChildren.length > 0) {

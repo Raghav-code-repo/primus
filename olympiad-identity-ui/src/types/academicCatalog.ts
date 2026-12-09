@@ -82,8 +82,36 @@ export interface CreateSubjectRequest {
   subjectDescription: string
 }
 
-export interface DeleteResponse {
-  message: string
+/**
+ * DELETE endpoints of the Academic Catalog Service answer with a plain text
+ * confirmation message (OpenAPI: `type: string`), not a JSON object.
+ */
+export type DeleteResponse = string
+
+/**
+ * Spring Data `Page<T>` envelope returned by the paginated curriculum topic
+ * and curriculum subtopic endpoints (OpenAPI: PageCurriculumTopic,
+ * PageCurriculumSubtopic).
+ */
+export interface PageResponse<T> {
+  content: T[]
+  totalPages: number
+  totalElements: number
+  size: number
+  /** Zero-based index of the current page. */
+  number: number
+  numberOfElements: number
+  first: boolean
+  last: boolean
+  empty: boolean
+}
+
+/** Spring `Pageable` query parameters (page is zero-based). */
+export interface PageParams {
+  page?: number
+  size?: number
+  /** e.g. `displayOrder,asc` */
+  sort?: string | string[]
 }
 
 export interface Topic {
@@ -152,12 +180,18 @@ export interface CurriculumTopic {
   curriculumVersionId: string
   topicId: number
   displayOrder: number
+  description?: string | null
+  status?: CatalogStatus
+  createdAt?: string
+  updatedAt?: string | null
 }
 
 export interface CurriculumTopicRequest {
   curriculumVersionId: string
   topicId: number
   displayOrder: number
+  description?: string
+  status?: CatalogStatus
 }
 
 export interface CurriculumSubtopic {
@@ -165,12 +199,18 @@ export interface CurriculumSubtopic {
   curriculumTopicId: string
   subtopicId: number
   displayOrder: number
+  description?: string | null
+  status?: CatalogStatus
+  createdAt?: string
+  updatedAt?: string | null
 }
 
 export interface CurriculumSubtopicRequest {
   curriculumTopicId: string
   subtopicId: number
   displayOrder: number
+  description?: string
+  status?: CatalogStatus
 }
 
 export interface CurriculumTopicWithDetails extends CurriculumTopic {

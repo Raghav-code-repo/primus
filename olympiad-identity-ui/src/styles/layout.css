@@ -1103,3 +1103,85 @@
 .page-header__inner {
   max-width: 100%;
 }
+
+/* ===== Syllabus Builder Pages ===== */
+.syllabus-builder-tab {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.syllabus-builder-grid {
+  display: grid;
+  grid-template-columns: 280px 280px 280px;
+  gap: var(--space-4);
+}
+
+.syllabus-builder-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.syllabus-builder-panel h3.panel-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg-secondary);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.panel-list {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.panel-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border-light);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.panel-item:hover {
+  background-color: var(--color-bg-hover);
+}
+
+.panel-item--selected {
+  background-color: var(--color-primary-soft);
+  border-left: 3px solid var(--color-primary);
+}
+
+.panel-item-info .panel-item-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.panel-item-info .panel-item-version {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.panel-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-style: italic;
+}
+
+/* Responsive adjustments */
+@media (max-width: 1200px) {
+  .syllabus-builder-grid {
+    grid-template-columns: 1fr;
+  }
+}

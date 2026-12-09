@@ -4,7 +4,7 @@ import {
   useMemo,
   useState,
 } from 'react'
-import { Plus, Edit3, MoreHorizontal, RotateCcw } from 'lucide-react'
+import { Plus, Edit3, RotateCcw } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 
@@ -16,6 +16,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { useToast } from '../../hooks/useToast'
 
 import { programApi } from '../../api/academicCatalogApi'
+import { RowActionsMenu } from '../../components/ui/row-actions-menu'
 import {
   createProgramSchema,
   updateProgramSchema,
@@ -324,17 +325,39 @@ export function ProgramManagement({ onRefresh }: ProgramManagementProps) {
                         >
                           <Edit3 size={14} strokeWidth={2} />
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="more-actions"
-                          onClick={(e) => {
-                            e.stopPropagation()
+                        <RowActionsMenu
+                          id={program.id}
+                          status={program.status}
+                          type="program"
+                          onAction={(key, actionId) => {
+                            if (key === 'activate') {
+                              setSaving(true)
+                              programApi
+                                .activateProgram(actionId)
+                                .then(() => {
+                                  toast({
+                                    variant: 'success',
+                                    title: 'Program activated',
+                                  })
+                                  return loadPrograms()
+                                })
+                                .catch((err) => {
+                                  const apiError = err as any
+                                  toast({
+                                    variant: 'error',
+                                    title: 'Activate failed',
+                                    description:
+                                      apiError.message ??
+                                      'Could not activate program.',
+                                  })
+                                })
+                                .finally(() => setSaving(false))
+                            } else if (key === 'delete') {
+                              setDeletingId(actionId)
+                              setDeleteOpen(true)
+                            }
                           }}
-                          aria-label={`More actions for ${program.programName}`}
-                        >
-                          <MoreHorizontal size={14} strokeWidth={2} />
-                        </Button>
+                        />
                       </td>
                     </tr>
                   )

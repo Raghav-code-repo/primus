@@ -1,8 +1,18 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Plus, Edit3, Trash2, ArrowUp, ArrowDown, Save, Check } from 'lucide-react'
+import {
+  ArrowUp,
+  ArrowDown,
+  Plus,
+  Save,
+  Check,
+  Trash2,
+  Search,
+  RefreshCw,
+} from 'lucide-react'
 
 import { Button } from '../../../components/ui/button'
+import { Card } from '../../../components/ui/card'
 import { Alert } from '../../../components/Alert'
 import { EmptyState } from '../../../components/EmptyState'
 import { Spinner } from '../../../components/ui/spinner'
@@ -14,18 +24,17 @@ import {
   curriculumSubtopicApi,
   topicApi,
   subtopicApi,
-  subjectApi,
   programApi,
   gradeApi,
+  subjectApi,
 } from '../../../api/academicCatalogApi'
-import {
-  mapCurriculumTopicFormToRequest,
-  mapCurriculumSubtopicFormToRequest,
-} from '../../../validation/academicCatalogSchemas'
+import { CurriculumForm } from '../../../components/academic-catalog/CurriculumForm'
 import type {
   CurriculumVersion,
   CurriculumTopic,
   CurriculumSubtopic,
+  CurriculumTopicRequest,
+  CurriculumSubtopicRequest,
   Subject,
   Program,
   Grade,
@@ -33,9 +42,7 @@ import type {
   Subtopic,
 } from '../../../types/academicCatalog'
 
-import { CurriculumForm } from '../../../components/academic-catalog/CurriculumForm'
-
-type ViewMode = 'none' | 'curriculum-list' | 'syllabus-builder'
+type ViewMode = 'picker' | 'builder'
 
 interface SyllabusTopic extends CurriculumTopic {
   topicName?: string
@@ -48,350 +55,209 @@ interface SyllabusSubtopic extends CurriculumSubtopic {
   subtopicCode?: string
 }
 
+function nextDisplayOrder(items: { displayOrder: number }[]): number {
+  if (items.length === 0) return 1
+  return Math.max(...items.map((i) => i.displayOrder ?? 0)) + 1
+}
+
+function move<T>(items: T[], from: number, to: number): T[] {
+  const result = [...items]
+  const removed = result.splice(from, 1)[0]
+  result.splice(to, 0, removed as T)
+  return result
+}
+
 export function CurriculumStudioPage() {
   const { toast } = useToast()
-  const [searchParams] = useSearchParams()
-  const viewParam = searchParams.get('view')
-  const [viewMode, setViewMode] = useState<ViewMode>(
-    viewParam === 'builder' ? 'syllabus-builder' : 'curriculum-list',
-  )
-  const [curriculums, setCurriculums] = useState<CurriculumVersion[]>([])
+  const [searchParams, setSearchParams] = useSearchParams()
+  const urlCurriculumId = searchParams.get('curriculumId')
+
   const [programs, setPrograms] = useState<Program[]>([])
   const [grades, setGrades] = useState<Grade[]>([])
   const [subjects, setSubjects] = useState<Subject[]>([])
-  const [topics, setTopics] = useState<Topic[]>([])
-  const [subtopics, setSubtopics] = useState<Subtopic[]>([])
+  const [curriculums, setCurriculums] = useState<CurriculumVersion[]>([])
+
+  const [viewMode, setViewMode] = useState<ViewMode>(
+    urlCurriculumId ? 'builder' : 'picker',
+  )
   const [selectedCurriculum, setSelectedCurriculum] = useState<CurriculumVersion | null>(null)
+
+  const [masterTopics, setMasterTopics] = useState<Topic[]>([])
+  const [masterSubtopics, setMasterSubtopics] = useState<Subtopic[]>([])
   const [syllabusTopics, setSyllabusTopics] = useState<SyllabusTopic[]>([])
   const [masterBankSearch, setMasterBankSearch] = useState('')
+
   const [loading, setLoading] = useState({
+    reference: false,
     curriculums: false,
-    programs: false,
-    grades: false,
-    subjects: false,
-    topics: false,
-    subtopics: false,
     syllabus: false,
+    masterBank: false,
   })
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
   const [curriculumFormOpen, setCurriculumFormOpen] = useState(false)
   const [editingCurriculum, setEditingCurriculum] = useState<CurriculumVersion | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
 
-  const loadCurriculums = useCallback(async () => {
-    setLoading((prev) => ({ ...prev, curriculums: true }))
+  const [subtopicPickerTopicId, setSubtopicPickerTopicId] = useState<string | null>(null)
+  const [subtopicPickerSubtopicId, setSubtopicPickerSubtopicId] = useState<number | null>(null)
+
+  const syllabusRequestId = useRef(0)
+
+  const loadReferenceData = useCallback(async () => {
+    setLoading((prev) => ({ ...prev, reference: true }))
     setError(null)
     try {
-      const data = await curriculumApi.listCurriculums()
-      setCurriculums(data)
+      const [programsData, gradesData, subjectsData, curriculumsData] = await Promise.all([
+        programApi.listPrograms(),
+        gradeApi.listGrades(),
+        subjectApi.listSubjects(),
+        curriculumApi.listCurriculums(),
+      ])
+      setPrograms(programsData)
+      setGrades(gradesData)
+      setSubjects(subjectsData)
+      setCurriculums(curriculumsData)
     } catch (err) {
       const apiError = err as any
-      setError(apiError.message ?? 'Failed to load curriculums.')
-      toast({ variant: 'error', title: 'Load failed', description: apiError.message ?? 'Could not load curriculums.' })
+      setError(apiError.message ?? 'Failed to load reference data.')
+      toast({ variant: 'error', title: 'Load failed', description: apiError.message ?? 'Could not load reference data.' })
     } finally {
-      setLoading((prev) => ({ ...prev, curriculums: false }))
+      setLoading((prev) => ({ ...prev, reference: false }))
     }
   }, [toast])
 
-  const loadPrograms = useCallback(async () => {
-    setLoading((prev) => ({ ...prev, programs: true }))
+  const loadCurriculumDetail = useCallback(async (id: string): Promise<CurriculumVersion | null> => {
     try {
-      const data = await programApi.listPrograms()
-      setPrograms(data)
-    } catch (err) {
-      toast({ variant: 'error', title: 'Load failed', description: 'Could not load programs.' })
-    } finally {
-      setLoading((prev) => ({ ...prev, programs: false }))
+      return await curriculumApi.getCurriculum(id)
+    } catch {
+      return null
     }
-  }, [toast])
-
-  const loadGrades = useCallback(async () => {
-    setLoading((prev) => ({ ...prev, grades: true }))
-    try {
-      const data = await gradeApi.listGrades()
-      setGrades(data)
-    } catch (err) {
-      toast({ variant: 'error', title: 'Load failed', description: 'Could not load grades.' })
-    } finally {
-      setLoading((prev) => ({ ...prev, grades: false }))
-    }
-  }, [toast])
-
-  const loadSubjects = useCallback(async () => {
-    setLoading((prev) => ({ ...prev, subjects: true }))
-    try {
-      const data = await subjectApi.listSubjects()
-      setSubjects(data)
-    } catch (err) {
-      toast({ variant: 'error', title: 'Load failed', description: 'Could not load subjects.' })
-    } finally {
-      setLoading((prev) => ({ ...prev, subjects: false }))
-    }
-  }, [toast])
-
-  const loadTopics = useCallback(async () => {
-    setLoading((prev) => ({ ...prev, topics: true }))
-    try {
-      const data = await topicApi.listTopics()
-      setTopics(data)
-    } catch (err) {
-      toast({ variant: 'error', title: 'Load failed', description: 'Could not load topics.' })
-    } finally {
-      setLoading((prev) => ({ ...prev, topics: false }))
-    }
-  }, [toast])
-
-  const loadSubtopics = useCallback(async () => {
-    setLoading((prev) => ({ ...prev, subtopics: true }))
-    try {
-      const data = await subtopicApi.listSubtopics()
-      setSubtopics(data)
-    } catch (err) {
-      toast({ variant: 'error', title: 'Load failed', description: 'Could not load subtopics.' })
-    } finally {
-      setLoading((prev) => ({ ...prev, subtopics: false }))
-    }
-  }, [toast])
+  }, [])
 
   const loadSyllabus = useCallback(async (curriculumId: string) => {
+    const requestId = ++syllabusRequestId.current
     setLoading((prev) => ({ ...prev, syllabus: true }))
+    setError(null)
     try {
-      const curriculumTopics = await curriculumTopicApi.listCurriculumTopicsByVersion(curriculumId)
-      const syllabusTopics: SyllabusTopic[] = []
-
-      for (const ct of curriculumTopics) {
-        const topic = topics.find((t) => t.id === ct.topicId)
-        const curriculumSubtopics = await curriculumSubtopicApi.listCurriculumSubtopicsByTopic(ct.id)
-        const syllabusSubtopics: SyllabusSubtopic[] = curriculumSubtopics.map((cs) => ({
-          ...cs,
-          subtopicName: subtopics.find((s) => s.id === cs.subtopicId)?.subtopicName,
-          subtopicCode: subtopics.find((s) => s.id === cs.subtopicId)?.subtopicCode,
-        }))
-
-        syllabusTopics.push({
-          ...ct,
-          topicName: topic?.topicName,
-          topicCode: topic?.topicCode,
-          subtopics: syllabusSubtopics.sort((a, b) => a.displayOrder - b.displayOrder),
-        })
+      const curriculum = await loadCurriculumDetail(curriculumId)
+      if (requestId !== syllabusRequestId.current) return
+      if (!curriculum) {
+        throw new Error('Curriculum not found.')
       }
+      setSelectedCurriculum(curriculum)
 
-      syllabusTopics.sort((a, b) => a.displayOrder - b.displayOrder)
-      setSyllabusTopics(syllabusTopics)
+      const subjectId = curriculum.subjectId
+
+      const [curriculumTopics, masterTopicsData] = await Promise.all([
+        curriculumTopicApi.listCurriculumTopicsByVersion(curriculumId),
+        topicApi.listTopics(subjectId, 'ACTIVE'),
+      ])
+      if (requestId !== syllabusRequestId.current) return
+
+      setMasterTopics(masterTopicsData)
+
+      const topicIds = masterTopicsData.map((t) => t.id)
+      const subtopicResults = await Promise.all(
+        topicIds.map((topicId) => subtopicApi.listSubtopics(topicId, 'ACTIVE')),
+      )
+      if (requestId !== syllabusRequestId.current) return
+
+      const flatSubtopics = subtopicResults.flat()
+      setMasterSubtopics(flatSubtopics)
+
+      const subtopicById = new Map(flatSubtopics.map((s) => [s.id, s]))
+      const topicById = new Map(masterTopicsData.map((t) => [t.id, t]))
+
+      const enrichedTopics: SyllabusTopic[] = await Promise.all(
+        curriculumTopics.map(async (ct) => {
+          const topic = topicById.get(ct.topicId)
+          const curriculumSubtopics = await curriculumSubtopicApi.listCurriculumSubtopicsByTopic(ct.id)
+          const subtopics: SyllabusSubtopic[] = curriculumSubtopics
+            .map((cs) => {
+              const subtopic = subtopicById.get(cs.subtopicId)
+              return {
+                ...cs,
+                subtopicName: subtopic?.subtopicName,
+                subtopicCode: subtopic?.subtopicCode,
+              }
+            })
+            .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
+          return {
+            ...ct,
+            topicName: topic?.topicName,
+            topicCode: topic?.topicCode,
+            subtopics,
+          }
+        }),
+      )
+
+      if (requestId !== syllabusRequestId.current) return
+      enrichedTopics.sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
+      setSyllabusTopics(enrichedTopics)
     } catch (err) {
+      if (requestId !== syllabusRequestId.current) return
       const apiError = err as any
       setError(apiError.message ?? 'Failed to load syllabus.')
       toast({ variant: 'error', title: 'Load failed', description: apiError.message ?? 'Could not load syllabus.' })
     } finally {
-      setLoading((prev) => ({ ...prev, syllabus: false }))
-    }
-  }, [topics, subtopics, toast])
-
-  const handleDeleteCurriculum = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this curriculum?')) return
-    setDeletingId(id)
-    try {
-      await curriculumApi.deleteCurriculum(id)
-      toast({ variant: 'success', title: 'Curriculum deleted' })
-      await loadCurriculums()
-      if (selectedCurriculum?.id === id) {
-        setSelectedCurriculum(null)
-        setViewMode('curriculum-list')
+      if (requestId === syllabusRequestId.current) {
+        setLoading((prev) => ({ ...prev, syllabus: false }))
       }
-    } catch (err) {
-      const apiError = err as any
-      toast({ variant: 'error', title: 'Delete failed', description: apiError.message ?? 'Could not delete curriculum.' })
-    } finally {
-      setDeletingId(null)
     }
-  }
+  }, [loadCurriculumDetail, toast])
 
-  const handleAddTopicToSyllabus = async (topicId: number) => {
+  useEffect(() => {
+    loadReferenceData()
+  }, [loadReferenceData])
+
+  useEffect(() => {
+    if (viewMode === 'builder' && urlCurriculumId) {
+      setSelectedCurriculum(null)
+      loadSyllabus(urlCurriculumId)
+    } else if (viewMode === 'builder' && !urlCurriculumId) {
+      setViewMode('picker')
+    }
+  }, [viewMode, urlCurriculumId, loadSyllabus])
+
+  const selectCurriculum = useCallback(
+    async (curriculum: CurriculumVersion) => {
+      setViewMode('builder')
+      await setSearchParams({ curriculumId: curriculum.id }, { replace: true })
+    },
+    [setSearchParams],
+  )
+
+  const createCurriculum = useCallback(() => {
+    setEditingCurriculum(null)
+    setCurriculumFormOpen(true)
+  }, [])
+
+  const handleSaveDraft = useCallback(async () => {
     if (!selectedCurriculum) return
     setSaving(true)
     try {
-      const existing = syllabusTopics.find((t) => t.topicId === topicId)
-      if (existing) {
-        toast({ variant: 'error', title: 'Duplicate', description: 'This topic is already in the syllabus.' })
-        return
-      }
-      const request = mapCurriculumTopicFormToRequest({
-        curriculumVersionId: selectedCurriculum.id,
-        topicId,
-        displayOrder: syllabusTopics.length + 1,
+      await curriculumApi.updateCurriculum(selectedCurriculum.id, {
+        programId: selectedCurriculum.programId,
+        gradeId: selectedCurriculum.gradeId,
+        subjectId: selectedCurriculum.subjectId,
+        versionNo: selectedCurriculum.versionNo,
+        versionName: selectedCurriculum.versionName,
+        effectiveFrom: selectedCurriculum.effectiveFrom,
+        effectiveTo: selectedCurriculum.effectiveTo ?? undefined,
+        status: selectedCurriculum.status,
       })
-      await curriculumTopicApi.createCurriculumTopic(request)
-      toast({ variant: 'success', title: 'Topic added to syllabus' })
-      await loadSyllabus(selectedCurriculum.id)
+      await loadReferenceData()
+      toast({ variant: 'success', title: 'Draft saved' })
     } catch (err) {
       const apiError = err as any
-      toast({ variant: 'error', title: 'Add failed', description: apiError.message ?? 'Could not add topic.' })
+      toast({ variant: 'error', title: 'Save failed', description: apiError.message ?? 'Could not save draft.' })
     } finally {
       setSaving(false)
     }
-  }
+  }, [selectedCurriculum])
 
-  const handleRemoveTopicFromSyllabus = async (curriculumTopicId: string) => {
-    if (!window.confirm('Remove this topic from the syllabus? This does not delete the master topic.')) return
-    setSaving(true)
-    try {
-      await curriculumTopicApi.deleteCurriculumTopic(curriculumTopicId)
-      toast({ variant: 'success', title: 'Topic removed from syllabus' })
-      await loadSyllabus(selectedCurriculum!.id)
-    } catch (err) {
-      const apiError = err as any
-      toast({ variant: 'error', title: 'Remove failed', description: apiError.message ?? 'Could not remove topic.' })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleAddSubtopicToSyllabus = async (curriculumTopicId: string, subtopicId: number) => {
-    setSaving(true)
-    try {
-      const topicEntry = syllabusTopics.find((t) => t.id === curriculumTopicId)
-      const existingSubtopics = topicEntry?.subtopics ?? []
-      const request = mapCurriculumSubtopicFormToRequest({
-        curriculumTopicId,
-        subtopicId,
-        displayOrder: existingSubtopics.length + 1,
-      })
-      await curriculumSubtopicApi.createCurriculumSubtopic(request)
-      toast({ variant: 'success', title: 'Subtopic added to syllabus' })
-      await loadSyllabus(selectedCurriculum!.id)
-    } catch (err) {
-      const apiError = err as any
-      toast({ variant: 'error', title: 'Add failed', description: apiError.message ?? 'Could not add subtopic.' })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleRemoveSubtopicFromSyllabus = async (curriculumSubtopicId: string) => {
-    if (!window.confirm('Remove this subtopic from the syllabus? This does not delete the master subtopic.')) return
-    setSaving(true)
-    try {
-      await curriculumSubtopicApi.deleteCurriculumSubtopic(curriculumSubtopicId)
-      toast({ variant: 'success', title: 'Subtopic removed from syllabus' })
-      await loadSyllabus(selectedCurriculum!.id)
-    } catch (err) {
-      const apiError = err as any
-      toast({ variant: 'error', title: 'Remove failed', description: apiError.message ?? 'Could not remove subtopic.' })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleMoveTopicUp = async (curriculumTopicId: string, currentOrder: number) => {
-    if (currentOrder <= 1) return
-    const topicEntry = syllabusTopics.find((t) => t.id === curriculumTopicId)
-    const prevEntry = syllabusTopics.find((t) => t.displayOrder === currentOrder - 1)
-    if (!topicEntry || !prevEntry) return
-
-    setSaving(true)
-    try {
-      await curriculumTopicApi.updateCurriculumTopic(topicEntry.id, {
-        curriculumVersionId: topicEntry.curriculumVersionId,
-        topicId: topicEntry.topicId,
-        displayOrder: currentOrder - 1,
-      })
-      await curriculumTopicApi.updateCurriculumTopic(prevEntry.id, {
-        curriculumVersionId: prevEntry.curriculumVersionId,
-        topicId: prevEntry.topicId,
-        displayOrder: currentOrder,
-      })
-      await loadSyllabus(selectedCurriculum!.id)
-    } catch (err) {
-      const apiError = err as any
-      toast({ variant: 'error', title: 'Reorder failed', description: apiError.message ?? 'Could not reorder topic.' })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleMoveTopicDown = async (curriculumTopicId: string, currentOrder: number) => {
-    const topicEntry = syllabusTopics.find((t) => t.id === curriculumTopicId)
-    const nextEntry = syllabusTopics.find((t) => t.displayOrder === currentOrder + 1)
-    if (!topicEntry || !nextEntry) return
-
-    setSaving(true)
-    try {
-      await curriculumTopicApi.updateCurriculumTopic(topicEntry.id, {
-        curriculumVersionId: topicEntry.curriculumVersionId,
-        topicId: topicEntry.topicId,
-        displayOrder: currentOrder + 1,
-      })
-      await curriculumTopicApi.updateCurriculumTopic(nextEntry.id, {
-        curriculumVersionId: nextEntry.curriculumVersionId,
-        topicId: nextEntry.topicId,
-        displayOrder: currentOrder,
-      })
-      await loadSyllabus(selectedCurriculum!.id)
-    } catch (err) {
-      const apiError = err as any
-      toast({ variant: 'error', title: 'Reorder failed', description: apiError.message ?? 'Could not reorder topic.' })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleMoveSubtopicUp = async (curriculumSubtopicId: string, currentOrder: number, curriculumTopicId: string) => {
-    if (currentOrder <= 1) return
-    const topicEntry = syllabusTopics.find((t) => t.id === curriculumTopicId)
-    const subtopicEntry = topicEntry?.subtopics.find((s) => s.id === curriculumSubtopicId)
-    const prevEntry = topicEntry?.subtopics.find((s) => s.displayOrder === currentOrder - 1)
-    if (!subtopicEntry || !prevEntry) return
-
-    setSaving(true)
-    try {
-      await curriculumSubtopicApi.updateCurriculumSubtopic(subtopicEntry.id, {
-        curriculumTopicId: subtopicEntry.curriculumTopicId,
-        subtopicId: subtopicEntry.subtopicId,
-        displayOrder: currentOrder - 1,
-      })
-      await curriculumSubtopicApi.updateCurriculumSubtopic(prevEntry.id, {
-        curriculumTopicId: prevEntry.curriculumTopicId,
-        subtopicId: prevEntry.subtopicId,
-        displayOrder: currentOrder,
-      })
-      await loadSyllabus(selectedCurriculum!.id)
-    } catch (err) {
-      const apiError = err as any
-      toast({ variant: 'error', title: 'Reorder failed', description: apiError.message ?? 'Could not reorder subtopic.' })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handleMoveSubtopicDown = async (curriculumSubtopicId: string, currentOrder: number, curriculumTopicId: string) => {
-    const topicEntry = syllabusTopics.find((t) => t.id === curriculumTopicId)
-    const subtopicEntry = topicEntry?.subtopics.find((s) => s.id === curriculumSubtopicId)
-    const nextEntry = topicEntry?.subtopics.find((s) => s.displayOrder === currentOrder + 1)
-    if (!subtopicEntry || !nextEntry) return
-
-    setSaving(true)
-    try {
-      await curriculumSubtopicApi.updateCurriculumSubtopic(subtopicEntry.id, {
-        curriculumTopicId: subtopicEntry.curriculumTopicId,
-        subtopicId: subtopicEntry.subtopicId,
-        displayOrder: currentOrder + 1,
-      })
-      await curriculumSubtopicApi.updateCurriculumSubtopic(nextEntry.id, {
-        curriculumTopicId: nextEntry.curriculumTopicId,
-        subtopicId: nextEntry.subtopicId,
-        displayOrder: currentOrder,
-      })
-      await loadSyllabus(selectedCurriculum!.id)
-    } catch (err) {
-      const apiError = err as any
-      toast({ variant: 'error', title: 'Reorder failed', description: apiError.message ?? 'Could not reorder subtopic.' })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const handlePublishCurriculum = async () => {
+  const handlePublishCurriculum = useCallback(async () => {
     if (!selectedCurriculum) return
     if (!window.confirm('Publish this curriculum? Published curriculums cannot be modified.')) return
     setSaving(true)
@@ -406,32 +272,269 @@ export function CurriculumStudioPage() {
         effectiveTo: selectedCurriculum.effectiveTo ?? undefined,
         status: 'PUBLISHED',
       })
-      toast({ variant: 'success', title: 'Curriculum published' })
-      await loadCurriculums()
+      await loadReferenceData()
       await loadSyllabus(selectedCurriculum.id)
+      toast({ variant: 'success', title: 'Curriculum published' })
     } catch (err) {
       const apiError = err as any
       toast({ variant: 'error', title: 'Publish failed', description: apiError.message ?? 'Could not publish curriculum.' })
     } finally {
       setSaving(false)
     }
+  }, [selectedCurriculum, loadReferenceData, loadSyllabus])
+
+  /* ---------- topic mapping ---------- */
+
+  const syllabusTopicIds = useMemo(
+    () => new Set(syllabusTopics.map((t) => t.topicId)),
+    [syllabusTopics],
+  )
+
+  const handleAddTopicToSyllabus = useCallback(async (topicId: number) => {
+    if (!selectedCurriculum) return
+    if (syllabusTopicIds.has(topicId)) {
+      toast({ variant: 'error', title: 'Duplicate', description: 'This topic is already in the syllabus.' })
+      return
+    }
+    setSaving(true)
+    try {
+      const request: CurriculumTopicRequest = {
+        curriculumVersionId: selectedCurriculum.id,
+        topicId,
+        displayOrder: nextDisplayOrder(syllabusTopics),
+      }
+      await curriculumTopicApi.createCurriculumTopic(request)
+      toast({ variant: 'success', title: 'Topic added to syllabus' })
+      await loadSyllabus(selectedCurriculum.id)
+    } catch (err) {
+      const apiError = err as any
+      toast({ variant: 'error', title: 'Add failed', description: apiError.message ?? 'Could not add topic.' })
+    } finally {
+      setSaving(false)
+    }
+  }, [selectedCurriculum, syllabusTopicIds, syllabusTopics, loadSyllabus, toast])
+
+  const handleRemoveTopicFromSyllabus = useCallback(async (curriculumTopicId: string) => {
+    if (!window.confirm('Remove this topic from the syllabus? Its subtopic mappings are removed too. The master topic is not deleted.')) return
+    setSaving(true)
+    try {
+      await curriculumTopicApi.deleteCurriculumTopic(curriculumTopicId)
+      toast({ variant: 'success', title: 'Topic removed from syllabus' })
+      await loadSyllabus(selectedCurriculum!.id)
+    } catch (err) {
+      const apiError = err as any
+      toast({ variant: 'error', title: 'Remove failed', description: apiError.message ?? 'Could not remove topic.' })
+    } finally {
+      setSaving(false)
+    }
+  }, [selectedCurriculum, loadSyllabus, toast])
+
+  /* ---------- subtopic mapping ---------- */
+
+  const handleAddSubtopicToSyllabus = useCallback(
+    async (curriculumTopicId: string, subtopicId: number) => {
+      const topicEntry = syllabusTopics.find((t) => t.id === curriculumTopicId)
+      if (!topicEntry) return
+      if (topicEntry.subtopics.some((s) => s.subtopicId === subtopicId)) {
+        toast({ variant: 'error', title: 'Duplicate', description: 'This subtopic is already mapped under this topic.' })
+        return
+      }
+      setSaving(true)
+      try {
+        const request: CurriculumSubtopicRequest = {
+          curriculumTopicId,
+          subtopicId,
+          displayOrder: nextDisplayOrder(topicEntry.subtopics),
+        }
+        await curriculumSubtopicApi.createCurriculumSubtopic(request)
+        toast({ variant: 'success', title: 'Subtopic added to syllabus' })
+        await loadSyllabus(selectedCurriculum!.id)
+      } catch (err) {
+        const apiError = err as any
+        toast({ variant: 'error', title: 'Add failed', description: apiError.message ?? 'Could not add subtopic.' })
+      } finally {
+        setSaving(false)
+      }
+    },
+    [selectedCurriculum, syllabusTopics, loadSyllabus, toast],
+  )
+
+  const handleRemoveSubtopicFromSyllabus = useCallback(
+    async (curriculumSubtopicId: string) => {
+      if (!window.confirm('Remove this subtopic from the syllabus? The master subtopic is not deleted.')) return
+      setSaving(true)
+      try {
+        await curriculumSubtopicApi.deleteCurriculumSubtopic(curriculumSubtopicId)
+        toast({ variant: 'success', title: 'Subtopic removed from syllabus' })
+        await loadSyllabus(selectedCurriculum!.id)
+      } catch (err) {
+        const apiError = err as any
+        toast({ variant: 'error', title: 'Remove failed', description: apiError.message ?? 'Could not remove subtopic.' })
+      } finally {
+        setSaving(false)
+      }
+    },
+    [selectedCurriculum, loadSyllabus, toast],
+  )
+
+  /* ---------- reordering ---------- */
+
+  const handleReorderTopics = useCallback(async (fromIndex: number, toIndex: number) => {
+    if (fromIndex === toIndex) return
+    if (!selectedCurriculum) return
+    const ordered = move(syllabusTopics, fromIndex, toIndex)
+    setSaving(true)
+    try {
+      await Promise.all(
+        ordered.map((topic, index) =>
+          curriculumTopicApi.updateCurriculumTopic(topic.id, {
+            curriculumVersionId: topic.curriculumVersionId,
+            topicId: topic.topicId,
+            displayOrder: index + 1,
+            // PUT replaces the record: keep the fields we are not changing.
+            description: topic.description ?? undefined,
+            status: topic.status,
+          } satisfies CurriculumTopicRequest),
+        ),
+      )
+      toast({ variant: 'success', title: 'Topics reordered' })
+      await loadSyllabus(selectedCurriculum.id)
+    } catch (err) {
+      const apiError = err as any
+      toast({ variant: 'error', title: 'Reorder failed', description: apiError.message ?? 'Could not reorder topics.' })
+    } finally {
+      setSaving(false)
+    }
+  }, [selectedCurriculum, syllabusTopics, loadSyllabus, toast])
+
+  const handleReorderSubtopics = useCallback(
+    async (curriculumTopicId: string, fromIndex: number, toIndex: number) => {
+      if (fromIndex === toIndex) return
+      const topicEntry = syllabusTopics.find((t) => t.id === curriculumTopicId)
+      if (!topicEntry) return
+      const ordered = move(topicEntry.subtopics, fromIndex, toIndex)
+      setSaving(true)
+      try {
+        await Promise.all(
+          ordered.map((subtopic, index) =>
+            curriculumSubtopicApi.updateCurriculumSubtopic(subtopic.id, {
+              curriculumTopicId: subtopic.curriculumTopicId,
+              subtopicId: subtopic.subtopicId,
+              displayOrder: index + 1,
+              // PUT replaces the record: keep the fields we are not changing.
+              description: subtopic.description ?? undefined,
+              status: subtopic.status,
+            } satisfies CurriculumSubtopicRequest),
+          ),
+        )
+        toast({ variant: 'success', title: 'Subtopics reordered' })
+        await loadSyllabus(selectedCurriculum!.id)
+      } catch (err) {
+        const apiError = err as any
+        toast({ variant: 'error', title: 'Reorder failed', description: apiError.message ?? 'Could not reorder subtopics.' })
+      } finally {
+        setSaving(false)
+      }
+    },
+    [selectedCurriculum, syllabusTopics, loadSyllabus, toast],
+  )
+
+  /* ---------- derived data ---------- */
+
+  const selectedProgram = useMemo(() => programs.find((p) => p.id === selectedCurriculum?.programId), [
+    programs,
+    selectedCurriculum,
+  ])
+  const selectedGrade = useMemo(() => grades.find((g) => g.id === selectedCurriculum?.gradeId), [
+    grades,
+    selectedCurriculum,
+  ])
+  const selectedSubject = useMemo(() => subjects.find((s) => s.id === selectedCurriculum?.subjectId), [
+    subjects,
+    selectedCurriculum,
+  ])
+
+  const subtopicsByTopic = useMemo(() => {
+    const map = new Map<number, Subtopic[]>()
+    for (const subtopic of masterSubtopics) {
+      const list = map.get(subtopic.topicId) ?? []
+      list.push(subtopic)
+      map.set(subtopic.topicId, list)
+    }
+    return map
+  }, [masterSubtopics])
+
+  const filteredMasterTopics = useMemo(() => {
+    const q = masterBankSearch.trim().toLowerCase()
+    if (!q) return masterTopics
+    return masterTopics.filter((topic) => {
+      const topicMatch =
+        topic.topicName.toLowerCase().includes(q) || topic.topicCode.toLowerCase().includes(q)
+      const subtopicMatch = (subtopicsByTopic.get(topic.id) ?? []).some(
+        (s) =>
+          s.subtopicName.toLowerCase().includes(q) || s.subtopicCode.toLowerCase().includes(q),
+      )
+      return topicMatch || subtopicMatch
+    })
+  }, [masterTopics, subtopicsByTopic, masterBankSearch])
+
+  const isSubtopicMappedUnderTopic = (curriculumTopicId: string, subtopicId: number) => {
+    const topicEntry = syllabusTopics.find((t) => t.id === curriculumTopicId)
+    return topicEntry?.subtopics.some((s) => s.subtopicId === subtopicId) ?? false
   }
 
-  useEffect(() => {
-    loadCurriculums()
-    loadPrograms()
-    loadGrades()
-    loadSubjects()
-    loadTopics()
-    loadSubtopics()
-  }, [loadCurriculums, loadPrograms, loadGrades, loadSubjects, loadTopics, loadSubtopics])
+  /* ---------- drag and drop ---------- */
 
-  const availableTopics = selectedCurriculum
-    ? topics.filter((t) => t.subjectId === selectedCurriculum.subjectId && t.status === 'ACTIVE')
-    : []
-  const availableSubtopics = subtopics.filter((s) => s.status === 'ACTIVE')
+  const [dragTopicIndex, setDragTopicIndex] = useState<number | null>(null)
+  const [dragSubtopic, setDragSubtopic] = useState<{ topicId: string; index: number } | null>(null)
 
-  if (loading.curriculums || loading.programs || loading.grades || loading.subjects || loading.topics || loading.subtopics) {
+  const handleTopicDragStart = useCallback((index: number) => {
+    setDragTopicIndex(index)
+  }, [])
+
+  const handleTopicDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault()
+  }, [])
+
+  const handleTopicDrop = useCallback(
+    (_e: React.DragEvent, targetIndex: number) => {
+      const from = dragTopicIndex
+      if (from === null || from === targetIndex) {
+        setDragTopicIndex(null)
+        return
+      }
+      setDragTopicIndex(null)
+      void handleReorderTopics(from, targetIndex)
+    },
+    [dragTopicIndex, handleReorderTopics],
+  )
+
+  const handleSubtopicDragStart = useCallback((topicId: string, index: number) => {
+    setDragSubtopic({ topicId, index })
+  }, [])
+
+  const handleSubtopicDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault()
+  }, [])
+
+  const handleSubtopicDrop = useCallback(
+    (_e: React.DragEvent, topicId: string, targetIndex: number) => {
+      const drag = dragSubtopic
+      if (!drag || drag.topicId !== topicId || drag.index === targetIndex) {
+        setDragSubtopic(null)
+        return
+      }
+      setDragSubtopic(null)
+      void handleReorderSubtopics(topicId, drag.index, targetIndex)
+    },
+    [dragSubtopic, handleReorderSubtopics],
+  )
+
+  /* ---------- render ---------- */
+
+  const referenceLoading = loading.reference || loading.curriculums
+
+  if (referenceLoading) {
     return (
       <div className="page">
         <Spinner label="Loading curriculum studio" />
@@ -447,437 +550,465 @@ export function CurriculumStudioPage() {
     )
   }
 
+  const curriculumLabel = selectedSubject ? selectedSubject.subjectName : ''
+  const gradeLabel = selectedGrade ? selectedGrade.gradeName : ''
+  const programLabel = selectedProgram ? selectedProgram.programName : ''
+
   return (
     <div className="page curriculum-studio-page">
       <header className="page__header">
-        <div>
+        <div className="page__header-inner">
           <p className="page__eyebrow">Academic Catalog</p>
           <h1 className="page__title">Curriculum Studio</h1>
+          <p className="page__subtitle">
+            Build a syllabus by mapping master topics and subtopics to a curriculum version.
+          </p>
+        </div>
+        <div className="page__actions">
+          {viewMode === 'picker' ? (
+            <>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={createCurriculum}
+                disabled={loading.reference || saving}
+              >
+                {saving ? <RefreshCw size={16} strokeWidth={2} /> : <Plus size={16} strokeWidth={2} />}{' '}
+                New Curriculum
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setViewMode('picker')
+                  void setSearchParams({}, { replace: true })
+                }}
+              >
+                ← Choose a different curriculum
+              </Button>
+            </>
+          )}
         </div>
       </header>
 
-      {viewMode === 'curriculum-list' && (
-        <section className="curriculum-list-section">
-          <div className="curriculum-list__toolbar">
-            <h2>Curriculums</h2>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setEditingCurriculum(null)
-                setCurriculumFormOpen(true)
-              }}
-            >
-              <Plus size={14} strokeWidth={2} /> New Curriculum
-            </Button>
-          </div>
-          <div className="card">
+      {viewMode === 'picker' && (
+        <section className="curriculum-picker">
+          <Card padded>
+            <h2>Select a curriculum version</h2>
+            <p className="muted">
+              Choose the curriculum version whose syllabus you want to build. Topics and
+              subtopics are mapped to the selected curriculum only.
+            </p>
             {curriculums.length === 0 ? (
               <EmptyState
-                title="No curriculums found"
-                description="Create your first curriculum to get started."
+                title="No curriculums available"
+                description="Create a curriculum version first, then open Curriculum Studio."
                 action={
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      setEditingCurriculum(null)
-                      setCurriculumFormOpen(true)
-                    }}
-                  >
+                  <Button variant="primary" size="sm" onClick={createCurriculum} disabled={saving}>
                     <Plus size={14} strokeWidth={2} /> New Curriculum
                   </Button>
                 }
               />
             ) : (
-              <ul className="curriculum-list">
-                {curriculums.map((curriculum) => {
-                  const program = programs.find((p) => p.id === curriculum.programId)
-                  const grade = grades.find((g) => g.id === curriculum.gradeId)
-                  const subject = subjects.find((s) => s.id === curriculum.subjectId)
-                  const isSelected = selectedCurriculum?.id === curriculum.id
+              <div className="curriculum-picker__list">
+                {curriculums.map((c) => {
+                  const program = programs.find((p) => p.id === c.programId)
+                  const grade = grades.find((g) => g.id === c.gradeId)
+                  const subject = subjects.find((s) => s.id === c.subjectId)
                   return (
-                    <li
-                      key={curriculum.id}
-                      className={`curriculum-item${isSelected ? ' curriculum-item--selected' : ''}`}
-                      onClick={() => {
-                        setSelectedCurriculum(curriculum)
-                        setViewMode('syllabus-builder')
-                        loadSyllabus(curriculum.id)
-                      }}
-                      role="button"
-                      tabIndex={0}
+                    <Button
+                      key={c.id}
+                      variant="ghost"
+                      size="md"
+                      onClick={() => selectCurriculum(c)}
+                      className="curriculum-picker__item"
                     >
-                      <div className="curriculum-item__info">
-                        <div className="curriculum-item__name">{curriculum.versionName}</div>
-                        <div className="curriculum-item__meta">
-                          <span>{program?.programName ?? '-'}</span>
-                          <span>•</span>
-                          <span>{grade?.gradeName ?? '-'}</span>
-                          <span>•</span>
-                          <span>{subject?.subjectName ?? '-'}</span>
-                          <span>•</span>
-                          <span>{curriculum.versionNo}</span>
-                        </div>
-                        <div className={`status-badge ${
-                          curriculum.status === 'DRAFT'
-                            ? 'status-badge--draft'
-                            : curriculum.status === 'PUBLISHED'
-                              ? 'status-badge--published'
-                              : 'status-badge--archived'
-                        }`}>
-                          {curriculum.status}
+                      <div className="curriculum-picker__info">
+                        <div className="curriculum-picker__name">{c.versionName}</div>
+                        <div className="curriculum-picker__meta">
+                          {program?.programName} • {grade?.gradeName} • {subject?.subjectName} •{' '}
+                          {c.versionNo}
                         </div>
                       </div>
-                      <div className="curriculum-item__actions">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setEditingCurriculum(curriculum)
-                            setCurriculumFormOpen(true)
-                          }}
-                          disabled={curriculum.status === 'PUBLISHED'}
-                          title="Edit curriculum"
-                        >
-                          <Edit3 size={14} strokeWidth={2} />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleDeleteCurriculum(curriculum.id)
-                          }}
-                          disabled={curriculum.status === 'PUBLISHED' || deletingId === curriculum.id}
-                          title="Delete curriculum"
-                        >
-                          <Trash2 size={14} strokeWidth={2} />
-                        </Button>
-                        {curriculum.status === 'DRAFT' && (
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handlePublishCurriculum()
-                            }}
-                            disabled={saving}
-                          >
-                            <Check size={14} strokeWidth={2} />
-                            Publish
-                          </Button>
-                        )}
-                      </div>
-                    </li>
+                      <span className={`status-badge status-badge--${c.status}`}>{c.status}</span>
+                    </Button>
                   )
                 })}
-              </ul>
+              </div>
             )}
-          </div>
+          </Card>
         </section>
       )}
 
-      {viewMode === 'syllabus-builder' && selectedCurriculum && (
-        <section className="syllabus-builder-section">
-          <div className="syllabus-builder__header">
-            <div className="syllabus-builder__breadcrumb">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setSelectedCurriculum(null)
-                  setViewMode('curriculum-list')
-                }}
-              >
-                ← Back to curriculums
-              </Button>
-              <span className="syllabus-builder__divider">/</span>
-              <span className="syllabus-builder__title">{selectedCurriculum.versionName}</span>
-            </div>
-            <div className="syllabus-builder__meta">
-              <span className="meta-badge">{selectedCurriculum.versionNo}</span>
-              <span className={`status-badge ${
-                selectedCurriculum.status === 'DRAFT'
-                  ? 'status-badge--draft'
-                  : selectedCurriculum.status === 'PUBLISHED'
-                    ? 'status-badge--published'
-                    : 'status-badge--archived'
-              }`}>
+      {viewMode === 'builder' && selectedCurriculum && (
+        <>
+          <div className="studio__context">
+            <div className="studio__context-badge">
+              <span className={`status-badge status-badge--${selectedCurriculum.status}`}>
                 {selectedCurriculum.status}
               </span>
+            </div>
+            <div className="studio__context-path">
+              <span className="context__segment">{programLabel || '—'}</span>
+              <span className="context__segment">{gradeLabel || '—'}</span>
+              <span className="context__segment">{curriculumLabel || '—'}</span>
+              <span className="context__segment">Version {selectedCurriculum.versionNo}</span>
+            </div>
+            <div className="studio__context-actions">
               {selectedCurriculum.status === 'DRAFT' && (
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={handlePublishCurriculum}
+                  onClick={handleSaveDraft}
                   disabled={saving}
                 >
-                  <Check size={14} strokeWidth={2} />
-                  Publish
-                </Button>
-              )}
-              {selectedCurriculum.status !== 'PUBLISHED' && (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    setEditingCurriculum(selectedCurriculum)
-                    setCurriculumFormOpen(true)
-                  }}
-                  disabled={saving}
-                >
-                  <Save size={14} strokeWidth={2} />
+                  {saving ? <RefreshCw size={14} strokeWidth={2} /> : <Save size={14} strokeWidth={2} />}{' '}
                   Save Draft
                 </Button>
               )}
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handlePublishCurriculum}
+                disabled={selectedCurriculum.status === 'PUBLISHED' || saving}
+              >
+                {saving ? <RefreshCw size={14} strokeWidth={2} /> : <Check size={14} strokeWidth={2} />}{' '}
+                Publish
+              </Button>
             </div>
           </div>
 
-          <div className="workspace__panels">
-            {/* Available Master Bank - Left Panel */}
+          <div className="studio__panels">
+            {/* Left: Available Master Bank */}
             <div className="panel panel--master-bank">
               <div className="panel__header">
                 <span className="panel__title">Available Master Bank</span>
                 <span className="panel__subtitle">
-                  {subjects.find((s) => s.id === selectedCurriculum?.subjectId)?.subjectName ?? ''}
+                  Master topics & subtopics for {curriculumLabel || '—'}
                 </span>
               </div>
               <div className="panel__body">
-                <div className="master-bank__section">
-                  <div className="master-bank__search">
-                    <input
-                      type="text"
-                      placeholder="Search topics & subtopics…"
-                      value={masterBankSearch}
-                      onChange={(e) => setMasterBankSearch(e.target.value)}
-                      className="search-input"
-                    />
+                <div className="master-bank__search">
+                  <Search size={16} strokeWidth={2} aria-hidden="true" />
+                  <input
+                    type="text"
+                    placeholder="Search topics & subtopics…"
+                    value={masterBankSearch}
+                    onChange={(e) => setMasterBankSearch(e.target.value)}
+                    className="search-input"
+                  />
+                </div>
+                {loading.masterBank && (
+                  <div className="page--centered" style={{ padding: '2rem 0' }}>
+                    <Spinner size="sm" />
                   </div>
-                  <h4 className="section__title">Topics</h4>
-                  {availableTopics.length === 0 ? (
-                    <EmptyState
-                      title="No active topics"
-                      description="Create and activate topics in Foundation Setup first."
-                    />
-                  ) : (
-                    <ul className="topic-list">
-                      {availableTopics.map((topic) => {
-                        const alreadyInSyllabus = syllabusTopics.some((t) => t.topicId === topic.id)
-                        const topicSubtopics = subtopics.filter((s) => s.topicId === topic.id && s.status === 'ACTIVE')
-                        const topicMatchesSearch = !masterBankSearch ||
-                          topic.topicName.toLowerCase().includes(masterBankSearch.toLowerCase()) ||
-                          topic.topicCode.toLowerCase().includes(masterBankSearch.toLowerCase())
-                        const subtopicMatchesSearch = topicSubtopics.some((s) =>
-                          s.subtopicName.toLowerCase().includes(masterBankSearch.toLowerCase()) ||
-                          s.subtopicCode.toLowerCase().includes(masterBankSearch.toLowerCase())
-                        )
-                        if (!topicMatchesSearch && !subtopicMatchesSearch) return null
-                        return (
-                          <li
-                            key={topic.id}
-                            className={`topic-item${alreadyInSyllabus ? ' topic-item--in-syllabus' : ''}`}
-                          >
-                            <div className="topic-item__content">
-                              <span className="topic-item__code">{topic.topicCode}</span>
-                              <span className="topic-item__name">{topic.topicName}</span>
-                            </div>
+                )}
+                {!loading.masterBank && error && (
+                  <Alert variant="error">{error}</Alert>
+                )}
+                {!loading.masterBank && !error && filteredMasterTopics.length === 0 && (
+                  <EmptyState
+                    title="No master topics available"
+                    description={
+                      masterBankSearch
+                        ? 'No topics or subtopics match your search.'
+                        : 'No active master topics exist for this subject. Create and activate topics in Foundation Setup first.'
+                    }
+                  />
+                )}
+                {!loading.masterBank && !error && filteredMasterTopics.length > 0 && (
+                  <ul className="topic-list">
+                    {filteredMasterTopics.map((topic) => {
+                      const alreadyMapped = syllabusTopicIds.has(topic.id)
+                      const topicSubtopics = subtopicsByTopic.get(topic.id) ?? []
+                      const topicMatch = !masterBankSearch ||
+                        topic.topicName.toLowerCase().includes(masterBankSearch.toLowerCase()) ||
+                        topic.topicCode.toLowerCase().includes(masterBankSearch.toLowerCase())
+                      return (
+                        <li key={topic.id} className="topic-item">
+                          <div className="topic-item__header">
+                            <div className="topic-item__badge">{topic.topicCode}</div>
+                            <span className="topic-item__name">{topic.topicName}</span>
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={(e) => {
                                 e.stopPropagation()
-                                handleAddTopicToSyllabus(topic.id)
+                                void handleAddTopicToSyllabus(topic.id)
                               }}
-                              disabled={alreadyInSyllabus || saving}
-                              title={alreadyInSyllabus ? 'Already in syllabus' : 'Add to syllabus'}
+                              disabled={alreadyMapped || saving || loading.syllabus}
+                              title={alreadyMapped ? 'Already mapped to syllabus' : 'Add topic to syllabus'}
                             >
-                              {alreadyInSyllabus ? 'Added' : <Plus size={14} strokeWidth={2} />}
+                              {alreadyMapped ? 'Added' : <Plus size={14} strokeWidth={2} />}
                             </Button>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  )}
-                </div>
+                          </div>
+                          <div className="topic-item__subtopics">
+                            {topicSubtopics.length === 0 && topicMatch && (
+                              <div className="empty-subtopics">No active subtopics</div>
+                            )}
+                            {topicSubtopics
+                              .filter((s) => !masterBankSearch || s.subtopicName.toLowerCase().includes(masterBankSearch.toLowerCase()) || s.subtopicCode.toLowerCase().includes(masterBankSearch.toLowerCase()))
+                              .map((subtopic) => {
+                                const mappedUnderTopic = syllabusTopics
+                                  .find((t) => t.topicId === topic.id)
+                                  ?.subtopics.some((s) => s.subtopicId === subtopic.id)
+                                return (
+                                  <div
+                                    key={subtopic.id}
+                                    className={`subtopic-item ${mappedUnderTopic ? 'subtopic-item--mapped' : ''}`}
+                                  >
+                                    <span className="subtopic-item__badge">{subtopic.subtopicCode}</span>
+                                    <span className="subtopic-item__name">{subtopic.subtopicName}</span>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        const ct = syllabusTopics.find((t) => t.topicId === topic.id)
+                                        if (ct) {
+                                          void handleAddSubtopicToSyllabus(ct.id, subtopic.id)
+                                        }
+                                      }}
+                                      disabled={
+                                        mappedUnderTopic || saving || loading.syllabus || !syllabusTopicIds.has(topic.id)
+                                      }
+                                      title={
+                                        mappedUnderTopic
+                                          ? 'Already mapped under this topic'
+                                          : syllabusTopicIds.has(topic.id)
+                                            ? 'Add subtopic to syllabus'
+                                            : 'Add the parent topic first'
+                                      }
+                                    >
+                                      {mappedUnderTopic ? 'Added' : <Plus size={14} strokeWidth={2} />}
+                                    </Button>
+                                  </div>
+                                )
+                              })}
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
               </div>
             </div>
 
-            {/* Active Syllabus Tree - Right Panel */}
+            {/* Right: Active Syllabus Tree */}
             <div className="panel panel--syllabus-tree">
               <div className="panel__header">
                 <span className="panel__title">Active Syllabus Tree</span>
-                <span className="panel__subtitle">
-                  (Manages DisplayOrder automatically)
-                </span>
+                <span className="panel__subtitle">Display order is managed automatically</span>
               </div>
               <div className="panel__body">
-                {syllabusTopics.length === 0 ? (
+                {loading.syllabus && (
+                  <div className="page--centered" style={{ padding: '2rem 0' }}>
+                    <Spinner size="sm" />
+                  </div>
+                )}
+                {!loading.syllabus && error && <Alert variant="error">{error}</Alert>}
+                {!loading.syllabus && !error && syllabusTopics.length === 0 && (
                   <EmptyState
                     title="No topics in syllabus"
-                    description="Add topics from the master bank on the left."
+                    description="Add topics from the master bank on the left. Subtopics appear under their mapped topic."
                   />
-                ) : (
+                )}
+                {!loading.syllabus && !error && syllabusTopics.length > 0 && (
                   <div className="syllabus-tree">
-                    {syllabusTopics.map((topicEntry) => (
-                      <div
-                        key={topicEntry.id}
-                        className="syllabus-topic-node"
-                      >
-                        <div className="syllabus-topic-node__header">
-                          <span className="syllabus-topic-node__number">
-                            {topicEntry.displayOrder}
-                          </span>
-                          <span className="syllabus-topic-node__code">{topicEntry.topicCode}</span>
-                          <span className="syllabus-topic-node__name">{topicEntry.topicName}</span>
-                          <div className="syllabus-topic-node__actions">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleMoveTopicUp(topicEntry.id, topicEntry.displayOrder)}
-                              disabled={topicEntry.displayOrder <= 1 || saving}
-                              title="Move up"
-                            >
-                              <ArrowUp size={14} strokeWidth={2} />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleMoveTopicDown(topicEntry.id, topicEntry.displayOrder)}
-                              disabled={
-                                topicEntry.displayOrder >= syllabusTopics.length || saving
-                              }
-                              title="Move down"
-                            >
-                              <ArrowDown size={14} strokeWidth={2} />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleRemoveTopicFromSyllabus(topicEntry.id)}
-                              disabled={saving}
-                              title="Remove from syllabus"
-                            >
-                              <Trash2 size={14} strokeWidth={2} />
-                            </Button>
+                    {syllabusTopics.map((topicEntry, topicIndex) => {
+                      const topic = (masterTopics.find((t) => t.id === topicEntry.topicId) ?? {}) as Topic
+                      return (
+                        <div
+                          key={topicEntry.id}
+                          className="syllabus-topic-node"
+                          draggable={true}
+                          onDragStart={() => handleTopicDragStart(topicIndex)}
+                          onDragOver={handleTopicDragOver}
+                          onDrop={(e) => handleTopicDrop(e, topicIndex)}
+                        >
+                          <div className="syllabus-topic-node__header">
+                            <span className="syllabus-topic-node__number">{topicEntry.displayOrder}</span>
+                            <span className="syllabus-topic-node__badge">{topicEntry.topicCode ?? topic.topicCode}</span>
+                            <span className="syllabus-topic-node__name">
+                              {topicEntry.topicName ?? topic.topicName}
+                            </span>
+                            <div className="syllabus-topic-node__actions">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  if (topicIndex <= 0) return
+                                  void handleReorderTopics(topicIndex, topicIndex - 1)
+                                }}
+                                disabled={topicIndex <= 0 || saving || loading.syllabus}
+                                title="Move up"
+                              >
+                                <ArrowUp size={14} strokeWidth={2} />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  if (topicIndex >= syllabusTopics.length - 1) return
+                                  void handleReorderTopics(topicIndex, topicIndex + 1)
+                                }}
+                                disabled={topicIndex >= syllabusTopics.length - 1 || saving || loading.syllabus}
+                                title="Move down"
+                              >
+                                <ArrowDown size={14} strokeWidth={2} />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => void handleRemoveTopicFromSyllabus(topicEntry.id)}
+                                disabled={saving || loading.syllabus}
+                                title="Remove from syllabus"
+                              >
+                                <Trash2 size={14} strokeWidth={2} />
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="syllabus-topic-node__body">
+                            <div className="subtopic-list">
+                              {topicEntry.subtopics.map((subtopicEntry, subIndex) => (
+                                <div
+                                  key={subtopicEntry.id}
+                                  className="subtopic-item"
+                                  draggable={true}
+                                  onDragStart={() => handleSubtopicDragStart(topicEntry.id, subIndex)}
+                                  onDragOver={handleSubtopicDragOver}
+                                  onDrop={(e) => handleSubtopicDrop(e, topicEntry.id, subIndex)}
+                                >
+                                  <span className="subtopic-item__number">
+                                    {topicEntry.displayOrder}.{subIndex + 1}
+                                  </span>
+                                  <span className="subtopic-item__badge">
+                                    {subtopicEntry.subtopicCode}
+                                  </span>
+                                  <span className="subtopic-item__name">
+                                    {subtopicEntry.subtopicName}
+                                  </span>
+                                  <div className="subtopic-item__actions">
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => {
+                                        if (subIndex <= 0) return
+                                        void handleReorderSubtopics(topicEntry.id, subIndex, subIndex - 1)
+                                      }}
+                                      disabled={subIndex <= 0 || saving || loading.syllabus}
+                                      title="Move up"
+                                    >
+                                      <ArrowUp size={14} strokeWidth={2} />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => {
+                                        if (subIndex >= topicEntry.subtopics.length - 1) return
+                                        void handleReorderSubtopics(topicEntry.id, subIndex, subIndex + 1)
+                                      }}
+                                      disabled={subIndex >= topicEntry.subtopics.length - 1 || saving || loading.syllabus}
+                                      title="Move down"
+                                    >
+                                      <ArrowDown size={14} strokeWidth={2} />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => void handleRemoveSubtopicFromSyllabus(subtopicEntry.id)}
+                                      disabled={saving || loading.syllabus}
+                                      title="Remove from syllabus"
+                                    >
+                                      <Trash2 size={14} strokeWidth={2} />
+                                    </Button>
+                                  </div>
+                                </div>
+                              ))}
+                              {topicEntry.subtopics.length === 0 && (
+                                <div className="empty-subtopics">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      setSubtopicPickerTopicId(topicEntry.id)
+                                      setSubtopicPickerSubtopicId(null)
+                                    }}
+                                  >
+                                    <Plus size={14} strokeWidth={2} /> Add subtopic
+                                  </Button>
+                                </div>
+                              )}
+                              {subtopicPickerTopicId === topicEntry.id && (
+                                <div className="subtopic-picker">
+                                  <label>Add subtopic to {topicEntry.topicName ?? topicEntry.topicCode}</label>
+                                  <select
+                                    className="form-control form-control--select"
+                                    value={String(subtopicPickerSubtopicId ?? '')}
+                                    onChange={(e) => setSubtopicPickerSubtopicId(Number(e.target.value) || null)}
+                                  >
+                                    <option value="">Select a subtopic…</option>
+                                    {(subtopicsByTopic.get(topicEntry.topicId ?? 0) ?? [])
+                                      .filter((s) => !isSubtopicMappedUnderTopic(topicEntry.id, s.id))
+                                      .map((s) => (
+                                        <option key={s.id} value={s.id}>
+                                          {s.subtopicCode} – {s.subtopicName}
+                                        </option>
+                                      ))}
+                                  </select>
+                                  <Button
+                                    variant="primary"
+                                    size="sm"
+                                    onClick={() => {
+                                      if (subtopicPickerSubtopicId == null) return
+                                      void handleAddSubtopicToSyllabus(topicEntry.id, subtopicPickerSubtopicId)
+                                      setSubtopicPickerTopicId(null)
+                                      setSubtopicPickerSubtopicId(null)
+                                    }}
+                                    disabled={subtopicPickerSubtopicId == null || saving || loading.syllabus}
+                                  >
+                                    Add
+                                  </Button>
+                                  <Button variant="ghost" size="sm" onClick={() => {
+                                    setSubtopicPickerTopicId(null)
+                                    setSubtopicPickerSubtopicId(null)
+                                  }}>
+                                    Cancel
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
-                        {topicEntry.subtopics.length > 0 ? (
-                          <ul className="subtopic-list">
-                            {topicEntry.subtopics.map((subtopicEntry) => (
-                              <li
-                                key={subtopicEntry.id}
-                                className="subtopic-item"
-                              >
-                                <div className="subtopic-item__content">
-                                  <span className="subtopic-item__code">{subtopicEntry.subtopicCode}</span>
-                                  <span className="subtopic-item__name">{subtopicEntry.subtopicName}</span>
-                                </div>
-                                <div className="subtopic-item__actions">
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleMoveSubtopicUp(subtopicEntry.id, subtopicEntry.displayOrder, topicEntry.id)}
-                                    disabled={subtopicEntry.displayOrder <= 1 || saving}
-                                    title="Move up"
-                                  >
-                                    <ArrowUp size={14} strokeWidth={2} />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleMoveSubtopicDown(subtopicEntry.id, subtopicEntry.displayOrder, topicEntry.id)}
-                                    disabled={
-                                      subtopicEntry.displayOrder >= topicEntry.subtopics.length || saving
-                                    }
-                                    title="Move down"
-                                  >
-                                    <ArrowDown size={14} strokeWidth={2} />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleRemoveSubtopicFromSyllabus(subtopicEntry.id)}
-                                    disabled={saving}
-                                    title="Remove from syllabus"
-                                  >
-                                    <Trash2 size={14} strokeWidth={2} />
-                                  </Button>
-                                </div>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <div className="empty-subtopics">
-                            Drag subtopics here or
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                // Show subtopic selector - handled via available subtopics below
-                              }}
-                            >
-                              <Plus size={14} strokeWidth={2} /> Add
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Available Subtopics for selected topic */}
-          {availableSubtopics.length > 0 && (
-            <div className="available-subtopics-bar">
-              <span className="bar__label">Available Subtopics:</span>
-              {availableSubtopics.map((subtopic) => {
-                const alreadyInSyllabus = syllabusTopics.some((t) =>
-                  t.subtopics.some((s) => s.subtopicId === subtopic.id)
-                )
-                return (
-                  <Button
-                    key={subtopic.id}
-                    variant="ghost"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      const topicEntry = syllabusTopics.find(
-                        (t) => t.topicId === subtopic.topicId
-                      )
-                      if (topicEntry) {
-                        handleAddSubtopicToSyllabus(topicEntry.id, subtopic.id)
-                      }
-                    }}
-                    disabled={alreadyInSyllabus || saving}
-                  >
-                    {subtopic.subtopicCode} - {subtopic.subtopicName}
-                  </Button>
-                )
-              })}
-            </div>
+          {curriculumFormOpen && (
+            <CurriculumForm
+              open={curriculumFormOpen}
+              onClose={() => setCurriculumFormOpen(false)}
+              onSave={() => {
+                setSelectedCurriculum(null)
+                setViewMode('picker')
+                void setSearchParams({}, { replace: true })
+                loadReferenceData()
+              }}
+              programs={programs}
+              grades={grades}
+              subjects={subjects}
+              editing={editingCurriculum}
+            />
           )}
-        </section>
-      )}
-
-      {curriculumFormOpen && (
-        <CurriculumForm
-          open={curriculumFormOpen}
-          onClose={() => setCurriculumFormOpen(false)}
-          onSave={() => {
-            setSelectedCurriculum(null)
-            setViewMode('curriculum-list')
-            loadCurriculums()
-          }}
-          programs={programs}
-          grades={grades}
-          subjects={subjects}
-          editing={editingCurriculum}
-        />
+        </>
       )}
     </div>
   )

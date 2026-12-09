@@ -13,6 +13,8 @@ import type {
   CurriculumVersion,
   DeleteResponse,
   Grade,
+  PageParams,
+  PageResponse,
   Program,
   Subject,
   Subtopic,
@@ -29,6 +31,97 @@ import type {
  * com.primus.catalog.controller.GradeController,
  * com.primus.catalog.controller.SubjectController
  */
+
+/**
+ * DELETE endpoints return a plain text message. Normalise whatever the server
+ * sends (text, or a JSON object with a message) into a string.
+ */
+function toDeleteMessage(data: unknown): DeleteResponse {
+  if (typeof data === 'string') return data
+  if (data && typeof data === 'object' && 'message' in data) {
+    const message = (data as { message?: unknown }).message
+    if (typeof message === 'string') return message
+  }
+  return ''
+}
+
+async function deleteById(path: string): Promise<DeleteResponse> {
+  const response = await academicCatalogClient.delete<unknown>(path)
+  return toDeleteMessage(response.data)
+}
+
+/**
+ * Page size used when every page of a paginated endpoint has to be loaded
+ * (builders and pickers that need the complete list).
+ */
+const FETCH_ALL_PAGE_SIZE = 100
+const FETCH_ALL_MAX_PAGES = 200
+
+function toPageQuery(params?: PageParams): Record<string, unknown> {
+  const query: Record<string, unknown> = {}
+  if (params?.page != null) query.page = params.page
+  if (params?.size != null) query.size = params.size
+  if (params?.sort != null) query.sort = params.sort
+  return query
+}
+
+/** Accepts either a Spring Page or a bare array and returns a Page. */
+function asPage<T>(data: PageResponse<T> | T[] | null | undefined): PageResponse<T> {
+  if (Array.isArray(data)) {
+    return {
+      content: data,
+      totalPages: 1,
+      totalElements: data.length,
+      size: data.length,
+      number: 0,
+      numberOfElements: data.length,
+      first: true,
+      last: true,
+      empty: data.length === 0,
+    }
+  }
+  return (
+    data ?? {
+      content: [],
+      totalPages: 0,
+      totalElements: 0,
+      size: 0,
+      number: 0,
+      numberOfElements: 0,
+      first: true,
+      last: true,
+      empty: true,
+    }
+  )
+}
+
+async function getPage<T>(
+  path: string,
+  params: Record<string, unknown>,
+): Promise<PageResponse<T>> {
+  const response = await academicCatalogClient.get<PageResponse<T> | T[]>(path, {
+    params,
+  })
+  return asPage<T>(response.data)
+}
+
+async function getAllPages<T>(
+  path: string,
+  params: Record<string, unknown> = {},
+): Promise<T[]> {
+  const items: T[] = []
+  for (let page = 0; page < FETCH_ALL_MAX_PAGES; page += 1) {
+    const result = await getPage<T>(path, {
+      ...params,
+      page,
+      size: FETCH_ALL_PAGE_SIZE,
+    })
+    items.push(...(result.content ?? []))
+    if (result.last || (result.content ?? []).length === 0) break
+    if (result.totalPages && page + 1 >= result.totalPages) break
+  }
+  return items
+}
 
 export interface ProgramApi {
   listPrograms(): Promise<Program[]>
@@ -60,7 +153,7 @@ export interface SubjectApi {
 }
 
 export interface TopicApi {
-  listTopics(): Promise<Topic[]>
+  listTopics(subjectId?: number, status?: string): Promise<Topic[]>
   getTopic(id: number): Promise<Topic>
   createTopic(request: CreateTopicRequest): Promise<Topic>
   updateTopic(id: number, request: CreateTopicRequest): Promise<Topic>
@@ -70,7 +163,7 @@ export interface TopicApi {
 }
 
 export interface SubtopicApi {
-  listSubtopics(): Promise<Subtopic[]>
+  listSubtopics(topicId?: number, status?: string): Promise<Subtopic[]>
   getSubtopic(id: number): Promise<Subtopic>
   createSubtopic(request: CreateSubtopicRequest): Promise<Subtopic>
   updateSubtopic(id: number, request: CreateSubtopicRequest): Promise<Subtopic>
@@ -89,20 +182,38 @@ export interface CurriculumApi {
 }
 
 export interface CurriculumTopicApi {
-  listCurriculumTopics(): Promise<CurriculumTopic[]>
+  /** GET /api/v1/curriculum-topics?page&size (paginated). */
+  listCurriculumTopics(params?: PageParams): Promise<PageResponse<CurriculumTopic>>
+  /** Loads every page of GET /api/v1/curriculum-topics. */
+  listAllCurriculumTopics(): Promise<CurriculumTopic[]>
   getCurriculumTopic(id: string): Promise<CurriculumTopic>
   createCurriculumTopic(request: CurriculumTopicRequest): Promise<CurriculumTopic>
   updateCurriculumTopic(id: string, request: CurriculumTopicRequest): Promise<CurriculumTopic>
   deleteCurriculumTopic(id: string): Promise<DeleteResponse>
+  /** GET /api/v1/curriculum-topics/search?curriculumVersionId&page&size (paginated). */
+  listCurriculumTopicsByVersionPage(
+    versionId: string,
+    params?: PageParams,
+  ): Promise<PageResponse<CurriculumTopic>>
+  /** Loads every page of the topics mapped to one curriculum version. */
   listCurriculumTopicsByVersion(versionId: string): Promise<CurriculumTopic[]>
 }
 
 export interface CurriculumSubtopicApi {
-  listCurriculumSubtopics(): Promise<CurriculumSubtopic[]>
+  /** GET /api/v1/curriculum-subtopics?page&size (paginated). */
+  listCurriculumSubtopics(params?: PageParams): Promise<PageResponse<CurriculumSubtopic>>
+  /** Loads every page of GET /api/v1/curriculum-subtopics. */
+  listAllCurriculumSubtopics(): Promise<CurriculumSubtopic[]>
   getCurriculumSubtopic(id: string): Promise<CurriculumSubtopic>
   createCurriculumSubtopic(request: CurriculumSubtopicRequest): Promise<CurriculumSubtopic>
   updateCurriculumSubtopic(id: string, request: CurriculumSubtopicRequest): Promise<CurriculumSubtopic>
   deleteCurriculumSubtopic(id: string): Promise<DeleteResponse>
+  /** GET /api/v1/curriculum-subtopics/search?curriculumTopicId&page&size (paginated). */
+  listCurriculumSubtopicsByTopicPage(
+    topicId: string,
+    params?: PageParams,
+  ): Promise<PageResponse<CurriculumSubtopic>>
+  /** Loads every page of the subtopics mapped to one curriculum topic. */
   listCurriculumSubtopicsByTopic(topicId: string): Promise<CurriculumSubtopic[]>
 }
 
@@ -143,10 +254,7 @@ export const programApi: ProgramApi = {
     return response.data
   },
   async deleteProgram(id) {
-    const response = await academicCatalogClient.delete<DeleteResponse>(
-      `/api/v1/programs/${id}`,
-    )
-    return response.data
+    return deleteById(`/api/v1/programs/${id}`)
   },
   async searchProgramByCode(programCode) {
     const response = await academicCatalogClient.get<Program>(
@@ -186,10 +294,7 @@ export const gradeApi: GradeApi = {
     return response.data
   },
   async deleteGrade(id) {
-    const response = await academicCatalogClient.delete<DeleteResponse>(
-      `/api/v1/grades/${id}`,
-    )
-    return response.data
+    return deleteById(`/api/v1/grades/${id}`)
   },
 }
 
@@ -225,10 +330,7 @@ export const subjectApi: SubjectApi = {
     return response.data
   },
   async deleteSubject(id) {
-    const response = await academicCatalogClient.delete<DeleteResponse>(
-      `/api/v1/subjects/${id}`,
-    )
-    return response.data
+    return deleteById(`/api/v1/subjects/${id}`)
   },
   async searchSubjectByName(subjectName) {
     const response = await academicCatalogClient.get<Subject>(
@@ -239,8 +341,16 @@ export const subjectApi: SubjectApi = {
 }
 
 export const topicApi: TopicApi = {
-  async listTopics() {
-    const response = await academicCatalogClient.get<Topic[]>('/api/v1/topics')
+  async listTopics(subjectId, status) {
+    const params = new URLSearchParams()
+    if (subjectId != null) {
+      params.set('subjectId', String(subjectId))
+    }
+    if (status) {
+      params.set('status', status)
+    }
+    const query = params.toString() ? `?${params.toString()}` : ''
+    const response = await academicCatalogClient.get<Topic[]>(`/api/v1/topics${query}`)
     return response.data
   },
   async getTopic(id) {
@@ -270,10 +380,7 @@ export const topicApi: TopicApi = {
     return response.data
   },
   async deleteTopic(id) {
-    const response = await academicCatalogClient.delete<DeleteResponse>(
-      `/api/v1/topics/${id}`,
-    )
-    return response.data
+    return deleteById(`/api/v1/topics/${id}`)
   },
   async searchTopicByCode(topicCode) {
     const response = await academicCatalogClient.get<Topic>(
@@ -284,10 +391,16 @@ export const topicApi: TopicApi = {
 }
 
 export const subtopicApi: SubtopicApi = {
-  async listSubtopics() {
-    const response = await academicCatalogClient.get<Subtopic[]>(
-      '/api/v1/subtopics',
-    )
+  async listSubtopics(topicId, status) {
+    const params = new URLSearchParams()
+    if (topicId != null) {
+      params.set('topicId', String(topicId))
+    }
+    if (status) {
+      params.set('status', status)
+    }
+    const query = params.toString() ? `?${params.toString()}` : ''
+    const response = await academicCatalogClient.get<Subtopic[]>(`/api/v1/subtopics${query}`)
     return response.data
   },
   async getSubtopic(id) {
@@ -317,10 +430,7 @@ export const subtopicApi: SubtopicApi = {
     return response.data
   },
   async deleteSubtopic(id) {
-    const response = await academicCatalogClient.delete<DeleteResponse>(
-      `/api/v1/subtopics/${id}`,
-    )
-    return response.data
+    return deleteById(`/api/v1/subtopics/${id}`)
   },
   async searchSubtopicByCode(subtopicCode) {
     const response = await academicCatalogClient.get<Subtopic>(
@@ -360,10 +470,7 @@ export const curriculumApi: CurriculumApi = {
     return response.data
   },
   async deleteCurriculum(id) {
-    const response = await academicCatalogClient.delete<DeleteResponse>(
-      `/api/v1/curriculums/${id}`,
-    )
-    return response.data
+    return deleteById(`/api/v1/curriculums/${id}`)
   },
   async searchCurriculum(programId, gradeId, subjectId, versionNo) {
     const response = await academicCatalogClient.get<CurriculumVersion>(
@@ -374,11 +481,11 @@ export const curriculumApi: CurriculumApi = {
 }
 
 export const curriculumTopicApi: CurriculumTopicApi = {
-  async listCurriculumTopics() {
-    const response = await academicCatalogClient.get<CurriculumTopic[]>(
-      '/api/v1/curriculum-topics',
-    )
-    return response.data
+  async listCurriculumTopics(params) {
+    return getPage<CurriculumTopic>('/api/v1/curriculum-topics', toPageQuery(params))
+  },
+  async listAllCurriculumTopics() {
+    return getAllPages<CurriculumTopic>('/api/v1/curriculum-topics')
   },
   async getCurriculumTopic(id) {
     const response = await academicCatalogClient.get<CurriculumTopic>(
@@ -401,25 +508,30 @@ export const curriculumTopicApi: CurriculumTopicApi = {
     return response.data
   },
   async deleteCurriculumTopic(id) {
-    const response = await academicCatalogClient.delete<DeleteResponse>(
-      `/api/v1/curriculum-topics/${id}`,
-    )
-    return response.data
+    return deleteById(`/api/v1/curriculum-topics/${id}`)
+  },
+  async listCurriculumTopicsByVersionPage(versionId, params) {
+    return getPage<CurriculumTopic>('/api/v1/curriculum-topics/search', {
+      curriculumVersionId: versionId,
+      ...toPageQuery(params),
+    })
   },
   async listCurriculumTopicsByVersion(versionId) {
-    const response = await academicCatalogClient.get<CurriculumTopic[]>(
-      `/api/v1/curriculum-topics/search?curriculumVersionId=${versionId}`,
-    )
-    return response.data
+    return getAllPages<CurriculumTopic>('/api/v1/curriculum-topics/search', {
+      curriculumVersionId: versionId,
+    })
   },
 }
 
 export const curriculumSubtopicApi: CurriculumSubtopicApi = {
-  async listCurriculumSubtopics() {
-    const response = await academicCatalogClient.get<CurriculumSubtopic[]>(
+  async listCurriculumSubtopics(params) {
+    return getPage<CurriculumSubtopic>(
       '/api/v1/curriculum-subtopics',
+      toPageQuery(params),
     )
-    return response.data
+  },
+  async listAllCurriculumSubtopics() {
+    return getAllPages<CurriculumSubtopic>('/api/v1/curriculum-subtopics')
   },
   async getCurriculumSubtopic(id) {
     const response = await academicCatalogClient.get<CurriculumSubtopic>(
@@ -442,16 +554,18 @@ export const curriculumSubtopicApi: CurriculumSubtopicApi = {
     return response.data
   },
   async deleteCurriculumSubtopic(id) {
-    const response = await academicCatalogClient.delete<DeleteResponse>(
-      `/api/v1/curriculum-subtopics/${id}`,
-    )
-    return response.data
+    return deleteById(`/api/v1/curriculum-subtopics/${id}`)
+  },
+  async listCurriculumSubtopicsByTopicPage(topicId, params) {
+    return getPage<CurriculumSubtopic>('/api/v1/curriculum-subtopics/search', {
+      curriculumTopicId: topicId,
+      ...toPageQuery(params),
+    })
   },
   async listCurriculumSubtopicsByTopic(topicId) {
-    const response = await academicCatalogClient.get<CurriculumSubtopic[]>(
-      `/api/v1/curriculum-subtopics/search?curriculumTopicId=${topicId}`,
-    )
-    return response.data
+    return getAllPages<CurriculumSubtopic>('/api/v1/curriculum-subtopics/search', {
+      curriculumTopicId: topicId,
+    })
   },
 }
 

@@ -1,99 +1,203 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, Edit2, Trash2, Search, RefreshCw } from 'lucide-react'
+import { Plus, Edit2, Trash2, Search, RefreshCw, Save } from 'lucide-react'
 
 import { Button } from '../../components/ui/button'
 import { Modal } from '../../components/ui/modal'
 import { Spinner } from '../../components/ui/spinner'
 import { useToast } from '../../hooks/useToast'
 import {
+  curriculumApi,
   curriculumSubtopicApi,
   curriculumTopicApi,
+  subtopicApi,
+  topicApi,
 } from '../../api/academicCatalogApi'
-import type { CurriculumSubtopic, CurriculumSubtopicRequest, CurriculumTopic } from '../../types/academicCatalog'
+import type {
+  CatalogStatus,
+  CurriculumSubtopic,
+  CurriculumSubtopicRequest,
+  CurriculumTopic,
+  CurriculumVersion,
+  Subtopic,
+  Topic,
+} from '../../types/academicCatalog'
 import { FormField } from '../../components/FormField'
+import { CATALOG_STATUS_OPTIONS, statusBadgeClass } from '../../utils/catalogStatus'
+
+const PAGE_SIZE = 10
+
+const EMPTY_FORM: CurriculumSubtopicRequest = {
+  curriculumTopicId: '',
+  subtopicId: 0,
+  displayOrder: 1,
+  description: '',
+  status: 'DRAFT',
+}
 
 export function CatalogCurriculumSubtopicsPage() {
   const { toast } = useToast()
   const [curriculumSubtopics, setCurriculumSubtopics] = useState<CurriculumSubtopic[]>([])
   const [curriculumTopics, setCurriculumTopics] = useState<CurriculumTopic[]>([])
+  const [curriculums, setCurriculums] = useState<CurriculumVersion[]>([])
+  const [masterTopics, setMasterTopics] = useState<Topic[]>([])
+  const [masterSubtopics, setMasterSubtopics] = useState<Subtopic[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [page, setPage] = useState(1)
 
   const [modalOpen, setModalOpen] = useState(false)
-  const [editing, setEditing] = useState(false)
-  const [formData, setFormData] = useState<CurriculumSubtopicRequest>({
-    curriculumTopicId: '',
-    subtopicId: 0,
-    displayOrder: 1,
-  })
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [formData, setFormData] = useState<CurriculumSubtopicRequest>(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [confirmTargetId, setConfirmTargetId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
-  const loadCurriculumSubtopics = useCallback(async () => {
+  const editing = editingId !== null
+
+  const loadData = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const [subtopicData, topicData] = await Promise.all([
-        curriculumSubtopicApi.listCurriculumSubtopics(),
-        curriculumTopicApi.listCurriculumTopics(),
-      ])
+      // Both curriculum endpoints are paginated; load every page for the table.
+      const [subtopicData, topicData, curriculumData, masterTopicData, masterSubtopicData] =
+        await Promise.all([
+          curriculumSubtopicApi.listAllCurriculumSubtopics(),
+          curriculumTopicApi.listAllCurriculumTopics(),
+          curriculumApi.listCurriculums(),
+          topicApi.listTopics(),
+          subtopicApi.listSubtopics(),
+        ])
+      setCurriculumSubtopics(subtopicData)
       setCurriculumTopics(topicData)
-      let filtered = subtopicData
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase()
-        filtered = subtopicData.filter((s) => s.subtopicId.toString().includes(q))
-      }
-      setCurriculumSubtopics(filtered)
+      setCurriculums(curriculumData)
+      setMasterTopics(masterTopicData)
+      setMasterSubtopics(masterSubtopicData)
     } catch (err: any) {
       setError(err?.message || 'Failed to load curriculum subtopics.')
       toast({ variant: 'error', title: 'Load failed', description: err?.message || 'Unknown error' })
     } finally {
       setLoading(false)
     }
-  }, [searchQuery, toast])
+  }, [toast])
 
   useEffect(() => {
-    loadCurriculumSubtopics()
-  }, [loadCurriculumSubtopics])
+    loadData()
+  }, [loadData])
 
-  const filteredCurriculumSubtopics = useMemo(() => {
-    const start = (page - 1) * 10
-    return curriculumSubtopics.slice(start, start + 10)
-  }, [curriculumSubtopics, page])
+  const curriculumById = useMemo(
+    () => new Map(curriculums.map((c) => [c.id, c])),
+    [curriculums],
+  )
+  const curriculumTopicById = useMemo(
+    () => new Map(curriculumTopics.map((ct) => [ct.id, ct])),
+    [curriculumTopics],
+  )
+  const topicById = useMemo(
+    () => new Map(masterTopics.map((t) => [t.id, t])),
+    [masterTopics],
+  )
+  const subtopicById = useMemo(
+    () => new Map(masterSubtopics.map((s) => [s.id, s])),
+    [masterSubtopics],
+  )
 
-  const totalPages = Math.ceil(curriculumSubtopics.length / 10) || 1
+  const getCurriculumTopicLabel = useCallback(
+    (id: string) => {
+      const ct = curriculumTopicById.get(id)
+      if (!ct) return 'Unknown'
+      const topic = topicById.get(ct.topicId)
+      const curriculum = curriculumById.get(ct.curriculumVersionId)
+      const topicName = topic ? topic.topicName : `Topic #${ct.topicId}`
+      return curriculum ? `${topicName} — ${curriculum.versionName} (${curriculum.versionNo})` : topicName
+    },
+    [curriculumTopicById, topicById, curriculumById],
+  )
+
+  const getSubtopicLabel = useCallback(
+    (id: number) => {
+      const s = subtopicById.get(id)
+      return s ? `${s.subtopicName} (${s.subtopicCode})` : `Subtopic #${id}`
+    },
+    [subtopicById],
+  )
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return curriculumSubtopics
+    return curriculumSubtopics.filter(
+      (cst) =>
+        String(cst.subtopicId).includes(q) ||
+        getSubtopicLabel(cst.subtopicId).toLowerCase().includes(q) ||
+        getCurriculumTopicLabel(cst.curriculumTopicId).toLowerCase().includes(q),
+    )
+  }, [curriculumSubtopics, searchQuery, getSubtopicLabel, getCurriculumTopicLabel])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+
+  const pageItems = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE
+    return filtered.slice(start, start + PAGE_SIZE)
+  }, [filtered, currentPage])
+
+  // Only offer master subtopics that belong to the master topic of the chosen curriculum topic.
+  const subtopicOptions = useMemo(() => {
+    const ct = curriculumTopicById.get(formData.curriculumTopicId)
+    if (!ct) return masterSubtopics
+    return masterSubtopics.filter((s) => s.topicId === ct.topicId)
+  }, [masterSubtopics, curriculumTopicById, formData.curriculumTopicId])
 
   const handleCreate = () => {
-    setEditing(false)
-    setFormData({ curriculumTopicId: '', subtopicId: 0, displayOrder: 1 })
+    setEditingId(null)
+    setFormData(EMPTY_FORM)
     setModalOpen(true)
   }
 
   const handleEdit = (cst: CurriculumSubtopic) => {
-    setEditing(true)
+    setEditingId(cst.id)
     setFormData({
       curriculumTopicId: cst.curriculumTopicId,
       subtopicId: cst.subtopicId,
       displayOrder: cst.displayOrder,
+      description: cst.description ?? '',
+      status: cst.status ?? 'DRAFT',
     })
     setModalOpen(true)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!formData.curriculumTopicId) {
+      toast({ variant: 'error', title: 'Validation', description: 'Select a curriculum topic.' })
+      return
+    }
+    if (!formData.subtopicId) {
+      toast({ variant: 'error', title: 'Validation', description: 'Select a subtopic.' })
+      return
+    }
+    if (!formData.displayOrder || formData.displayOrder < 1) {
+      toast({ variant: 'error', title: 'Validation', description: 'Display order must be at least 1.' })
+      return
+    }
+
+    const request: CurriculumSubtopicRequest = {
+      ...formData,
+      description: formData.description?.trim() || undefined,
+    }
+
     setSaving(true)
     try {
-      if (editing && formData.curriculumTopicId) {
-        await curriculumSubtopicApi.updateCurriculumSubtopic(formData.curriculumTopicId, formData as CurriculumSubtopicRequest)
+      if (editingId) {
+        // PUT /api/v1/curriculum-subtopics/{id} - the id of the curriculum subtopic itself.
+        await curriculumSubtopicApi.updateCurriculumSubtopic(editingId, request)
       } else {
-        await curriculumSubtopicApi.createCurriculumSubtopic(formData as CurriculumSubtopicRequest)
+        await curriculumSubtopicApi.createCurriculumSubtopic(request)
       }
       setModalOpen(false)
-      await loadCurriculumSubtopics()
+      await loadData()
       toast({ variant: 'success', title: 'Saved', description: 'Curriculum subtopic saved successfully.' })
     } catch (err: any) {
       toast({ variant: 'error', title: 'Save failed', description: err?.message || 'Unknown error' })
@@ -109,21 +213,23 @@ export function CatalogCurriculumSubtopicsPage() {
 
   const handleConfirm = async () => {
     if (!confirmTargetId) return
+    setDeleting(true)
     try {
-      await curriculumSubtopicApi.deleteCurriculumSubtopic(confirmTargetId)
-      toast({ variant: 'success', title: 'Deleted', description: 'Curriculum subtopic deleted successfully.' })
+      const message = await curriculumSubtopicApi.deleteCurriculumSubtopic(confirmTargetId)
+      toast({
+        variant: 'success',
+        title: 'Deleted',
+        description: message || 'Curriculum subtopic deleted successfully.',
+      })
       setConfirmOpen(false)
       setConfirmTargetId(null)
-      await loadCurriculumSubtopics()
+      await loadData()
     } catch (err: any) {
       toast({ variant: 'error', title: 'Action failed', description: err?.message || 'Unknown error' })
       setConfirmOpen(false)
+    } finally {
+      setDeleting(false)
     }
-  }
-
-  const getCurriculumTopicName = (id: string) => {
-    const ct = curriculumTopics.find((ct) => ct.id === id)
-    return ct ? `Topic #${ct.topicId}` : 'Unknown'
   }
 
   return (
@@ -136,14 +242,8 @@ export function CatalogCurriculumSubtopicsPage() {
           </p>
         </div>
         <div className="page__actions">
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleCreate}
-            disabled={loading || saving}
-          >
-            {saving ? <RefreshCw size={16} strokeWidth={2} /> : <Plus size={16} strokeWidth={2} />}{' '}
-            Add Curriculum Subtopic
+          <Button variant="primary" size="sm" onClick={handleCreate} disabled={loading || saving}>
+            <Plus size={16} strokeWidth={2} /> Add Curriculum Subtopic
           </Button>
         </div>
       </header>
@@ -154,7 +254,7 @@ export function CatalogCurriculumSubtopicsPage() {
             <Search size={16} strokeWidth={2} aria-hidden="true" />
             <input
               type="text"
-              placeholder="Search by subtopic ID…"
+              placeholder="Search by subtopic or topic…"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value)
@@ -165,24 +265,27 @@ export function CatalogCurriculumSubtopicsPage() {
           </div>
           <div className="catalog-pagination">
             <span className="pagination-info">
-              Page {page} of {totalPages} &middot; {curriculumSubtopics.length} curriculum subtopics
+              Page {currentPage} of {totalPages} &middot; {filtered.length} curriculum subtopics
             </span>
             <div className="pagination-controls">
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={page === 1 || loading}
-                onClick={() => setPage(page - 1)}
+                disabled={currentPage === 1 || loading}
+                onClick={() => setPage(currentPage - 1)}
               >
                 Prev
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={page >= totalPages || loading}
-                onClick={() => setPage(page + 1)}
+                disabled={currentPage >= totalPages || loading}
+                onClick={() => setPage(currentPage + 1)}
               >
                 Next
+              </Button>
+              <Button variant="ghost" size="sm" onClick={loadData} disabled={loading} title="Refresh">
+                <RefreshCw size={16} strokeWidth={2} aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -200,7 +303,7 @@ export function CatalogCurriculumSubtopicsPage() {
           </div>
         )}
 
-        {!loading && !error && curriculumSubtopics.length === 0 && (
+        {!loading && !error && filtered.length === 0 && (
           <div className="page page--centered" style={{ padding: '4rem 0' }}>
             <div className="empty-state">
               <Trash2 size={48} strokeWidth={2} className="empty-state__icon" />
@@ -219,38 +322,36 @@ export function CatalogCurriculumSubtopicsPage() {
           </div>
         )}
 
-        {!loading && !error && curriculumSubtopics.length > 0 && (
+        {!loading && !error && filtered.length > 0 && (
           <div className="table-responsive">
             <table className="data-table">
               <thead>
                 <tr>
                   <th>Curriculum Topic</th>
-                  <th>Subtopic ID</th>
+                  <th>Subtopic</th>
                   <th>Display Order</th>
+                  <th>Description</th>
+                  <th>Status</th>
                   <th className="table-actions">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredCurriculumSubtopics.map((cst) => (
+                {pageItems.map((cst) => (
                   <tr key={cst.id}>
-                    <td>{getCurriculumTopicName(cst.curriculumTopicId)}</td>
-                    <td>{cst.subtopicId}</td>
+                    <td>{getCurriculumTopicLabel(cst.curriculumTopicId)}</td>
+                    <td>{getSubtopicLabel(cst.subtopicId)}</td>
                     <td>{cst.displayOrder}</td>
+                    <td>{cst.description || '—'}</td>
+                    <td>
+                      <span className={`status-badge ${statusBadgeClass(cst.status)}`}>
+                        {cst.status ?? 'DRAFT'}
+                      </span>
+                    </td>
                     <td className="table-actions">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleEdit(cst)}
-                        title="Edit"
-                      >
+                      <Button variant="ghost" size="sm" onClick={() => handleEdit(cst)} title="Edit">
                         <Edit2 size={16} strokeWidth={2} aria-hidden="true" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDelete(cst.id)}
-                        title="Delete"
-                      >
+                      <Button variant="ghost" size="sm" onClick={() => handleDelete(cst.id)} title="Delete">
                         <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                       </Button>
                     </td>
@@ -276,11 +377,18 @@ export function CatalogCurriculumSubtopicsPage() {
             hint="Select the curriculum topic this subtopic belongs to"
           >
             {({ id }) => (
-              <select id={id} className="form-control form-control--select" value={formData.curriculumTopicId} onChange={(e) => setFormData({ ...formData, curriculumTopicId: e.target.value })}>
+              <select
+                id={id}
+                className="form-control form-control--select"
+                value={formData.curriculumTopicId}
+                onChange={(e) =>
+                  setFormData({ ...formData, curriculumTopicId: e.target.value, subtopicId: 0 })
+                }
+              >
                 <option value="">Select a curriculum topic</option>
                 {curriculumTopics.map((ct) => (
                   <option key={ct.id} value={ct.id}>
-                    Topic #{ct.topicId} (Order {ct.displayOrder})
+                    {getCurriculumTopicLabel(ct.id)}
                   </option>
                 ))}
               </select>
@@ -288,18 +396,24 @@ export function CatalogCurriculumSubtopicsPage() {
           </FormField>
           <FormField
             id="subtopicId"
-            label="Subtopic ID"
+            label="Subtopic"
             required
-            hint="ID of the master subtopic"
+            hint="Subtopics of the selected topic"
           >
             {({ id }) => (
-              <input
+              <select
                 id={id}
-                type="number"
-                className="form-control"
-                value={formData.subtopicId}
-                onChange={(e) => setFormData({ ...formData, subtopicId: parseInt(e.target.value) || 0 })}
-              />
+                className="form-control form-control--select"
+                value={formData.subtopicId || ''}
+                onChange={(e) => setFormData({ ...formData, subtopicId: Number(e.target.value) || 0 })}
+              >
+                <option value="">Select a subtopic</option>
+                {subtopicOptions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.subtopicName} ({s.subtopicCode})
+                  </option>
+                ))}
+              </select>
             )}
           </FormField>
           <FormField
@@ -312,10 +426,40 @@ export function CatalogCurriculumSubtopicsPage() {
               <input
                 id={id}
                 type="number"
+                min={1}
                 className="form-control"
                 value={formData.displayOrder}
-                onChange={(e) => setFormData({ ...formData, displayOrder: parseInt(e.target.value) || 1 })}
+                onChange={(e) =>
+                  setFormData({ ...formData, displayOrder: parseInt(e.target.value, 10) || 1 })
+                }
               />
+            )}
+          </FormField>
+          <FormField id="description" label="Description" hint="Optional description">
+            {({ id }) => (
+              <textarea
+                id={id}
+                className="form-control"
+                rows={3}
+                value={formData.description ?? ''}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              />
+            )}
+          </FormField>
+          <FormField id="status" label="Status">
+            {({ id }) => (
+              <select
+                id={id}
+                className="form-control form-control--select"
+                value={formData.status ?? 'DRAFT'}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value as CatalogStatus })}
+              >
+                {CATALOG_STATUS_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
             )}
           </FormField>
           <div className="modal-form__actions">
@@ -323,7 +467,7 @@ export function CatalogCurriculumSubtopicsPage() {
               Cancel
             </Button>
             <Button variant="primary" size="sm" type="submit" disabled={saving}>
-              {saving ? <RefreshCw size={16} strokeWidth={2} /> : <SaveIcon size={16} strokeWidth={2} />}{' '}
+              {saving ? <RefreshCw size={16} strokeWidth={2} /> : <Save size={16} strokeWidth={2} />}{' '}
               {editing ? 'Update' : 'Create'}
             </Button>
           </div>
@@ -340,7 +484,7 @@ export function CatalogCurriculumSubtopicsPage() {
           <Button variant="ghost" size="sm" onClick={() => setConfirmOpen(false)}>
             Cancel
           </Button>
-          <Button variant="danger" size="sm" onClick={handleConfirm} disabled={saving}>
+          <Button variant="danger" size="sm" onClick={handleConfirm} disabled={deleting}>
             Delete
           </Button>
         </div>
@@ -348,24 +492,3 @@ export function CatalogCurriculumSubtopicsPage() {
     </div>
   )
 }
-
-function SaveIcon({ size = 16, strokeWidth = 2 }: { size?: number; strokeWidth?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-      <polyline points="17 21 17 13 7 13 7 21" />
-      <polyline points="7 3 7 8 15 8" />
-    </svg>
-  )
-}
-
-
