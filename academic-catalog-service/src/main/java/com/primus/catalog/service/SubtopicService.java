@@ -8,6 +8,7 @@ import com.primus.catalog.entity.Subtopic;
 public interface SubtopicService {
 	
 	List<Subtopic> getAllSubtopics();
+	List<Subtopic> getSubtopicsByTopicId(Long topicId);
 	Subtopic getSubtopicById(Long id);
 	Subtopic createSubtopic(CreateSubtopicRequest req);
 	Subtopic updateSubtopic(Long id, CreateSubtopicRequest updatedSubtopicReq);

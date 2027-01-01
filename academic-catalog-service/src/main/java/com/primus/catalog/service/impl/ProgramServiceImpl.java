@@ -134,11 +134,13 @@ public class ProgramServiceImpl implements ProgramService {
 	}
 
 	private boolean isProgramInUse(Program program) {
-		boolean isActive = false;
-		if(program.getStatus() != CatalogStatus.DRAFT) {
-			isActive = true;
+		if (program.getStatus() != CatalogStatus.DRAFT) {
+			return true;
 		}
-		return isActive;
+		if (currVerrepository.existsByProgramId(program.getId())) {
+			return true;
+		}
+		return false;
 	}
 	
 	private void validate(CreateProgramRequest dto) {

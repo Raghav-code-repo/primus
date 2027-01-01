@@ -6,10 +6,13 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -38,8 +41,8 @@ public class CurriculumSubtopicController {
     }
 	
 	@GetMapping
-	public ResponseEntity<List<CurriculumSubtopic>> getAllCurriculumSubtopics() {
-		List<CurriculumSubtopic> allCurriculumSubtopics = subtopicService.getAllCurriculumSubtopics();
+	public ResponseEntity<Page<CurriculumSubtopic>> getAllCurriculumSubtopics(Pageable pageable) {
+		Page<CurriculumSubtopic> allCurriculumSubtopics = subtopicService.getAllCurriculumSubtopics(pageable);
 		return ResponseEntity.ok(allCurriculumSubtopics);
 	}
 	
@@ -65,14 +68,20 @@ public class CurriculumSubtopicController {
     public ResponseEntity<String> deleteCurriculumSubtopic(@PathVariable("id") UUID id) {
 		subtopicService.deleteCurriculumSubtopic(id);
     	String responseMesssage = "Curriculum Subtopic:{0}, deleted successfully.";
-		responseMesssage = MessageFormat.format(responseMesssage, id);
+    	responseMesssage = MessageFormat.format(responseMesssage, id);
         return ResponseEntity.ok(responseMesssage);
     }
     
 	@GetMapping("/search")
-	public ResponseEntity<List<CurriculumSubtopic>> findCurriculumSubtopicByCurriculumTopicId(@RequestParam("curriculumTopicId") UUID topicId) {
-		List<CurriculumSubtopic> allCurriculumSubtopicsByTopic = subtopicService.findCurriculumSubtopicByCurriculumTopicId(topicId);
+	public ResponseEntity<Page<CurriculumSubtopic>> findCurriculumSubtopicByCurriculumTopicId(@RequestParam("curriculumTopicId") UUID topicId, Pageable pageable) {
+		Page<CurriculumSubtopic> allCurriculumSubtopicsByTopic = subtopicService.findCurriculumSubtopicByCurriculumTopicId(topicId, pageable);
 		return ResponseEntity.ok(allCurriculumSubtopicsByTopic);
+	}
+
+	@PatchMapping("/{id}/activate")
+	public ResponseEntity<CurriculumSubtopic> activateCurriculumSubtopic(@PathVariable UUID id) {
+		CurriculumSubtopic activated = subtopicService.activateCurriculumSubtopic(id);
+		return ResponseEntity.ok(activated);
 	}
 
 }

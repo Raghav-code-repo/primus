@@ -6,10 +6,14 @@ import { Modal } from '../../components/ui/modal'
 import { Badge } from '../../components/ui/badge'
 import { Spinner } from '../../components/ui/spinner'
 import { useToast } from '../../hooks/useToast'
+import { useAuth } from '../../auth/useAuth'
 import {
   subjectApi,
 } from '../../api/academicCatalogApi'
 import type { Subject, CreateSubjectRequest } from '../../types/academicCatalog'
+import {
+  PERMISSION_SUBJECT_DELETE,
+} from '../../auth/permissions'
 import { FormField } from '../../components/FormField'
 
 type CatalogStatus = Subject['status']
@@ -23,6 +27,8 @@ const STATUS_BADGE: Record<CatalogStatus, 'draft' | 'success' | 'archived'> = {
 
 export function CatalogSubjectsPage() {
   const { toast } = useToast()
+  const { hasPermission } = useAuth()
+  const canDelete = hasPermission(PERMISSION_SUBJECT_DELETE)
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -42,6 +48,9 @@ export function CatalogSubjectsPage() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [confirmAction, setConfirmAction] = useState<'delete' | 'activate' | null>(null)
   const [confirmTargetId, setConfirmTargetId] = useState<number | null>(null)
+  const [confirmTargetName, setConfirmTargetName] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [confirmError, setConfirmError] = useState<string | null>(null)
 
   const loadSubjects = useCallback(async () => {
     setLoading(true)
@@ -122,35 +131,50 @@ export function CatalogSubjectsPage() {
     }
   }
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (id: number, name: string) => {
     setConfirmTargetId(id)
+    setConfirmTargetName(name)
     setConfirmAction('delete')
+    setConfirmError(null)
     setConfirmOpen(true)
   }
 
   const handleActivate = (id: number) => {
     setConfirmTargetId(id)
     setConfirmAction('activate')
+    setConfirmError(null)
     setConfirmOpen(true)
   }
 
   const handleConfirm = async () => {
     if (!confirmTargetId || !confirmAction) return
+    setConfirmError(null)
+
+    const isDelete = confirmAction === 'delete'
+    setDeletingId(confirmTargetId)
+
     try {
-      if (confirmAction === 'delete') {
+      if (isDelete) {
         await subjectApi.deleteSubject(confirmTargetId)
         toast({ variant: 'success', title: 'Deleted', description: 'Subject deleted successfully.' })
-      } else if (confirmAction === 'activate') {
+      } else {
         await subjectApi.activateSubject(confirmTargetId)
         toast({ variant: 'success', title: 'Activated', description: 'Subject activated successfully.' })
       }
       setConfirmOpen(false)
       setConfirmTargetId(null)
+      setConfirmTargetName(null)
       setConfirmAction(null)
       await loadSubjects()
     } catch (err: any) {
-      toast({ variant: 'error', title: 'Action failed', description: err?.message || 'Unknown error' })
-      setConfirmOpen(false)
+      if (err?.status === 409) {
+        setConfirmError(err?.message || 'This subject cannot be deleted because it has dependent records.')
+      } else {
+        setConfirmError(err?.message || 'Action failed.')
+        toast({ variant: 'error', title: 'Action failed', description: err?.message || 'Unknown error' })
+      }
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -289,6 +313,7 @@ export function CatalogSubjectsPage() {
                         size="sm"
                         onClick={() => handleEdit(subject)}
                         title="Edit"
+                        disabled={loading || saving}
                       >
                         <Edit2 size={16} strokeWidth={2} aria-hidden="true" />
                       </Button>
@@ -298,6 +323,7 @@ export function CatalogSubjectsPage() {
                           size="sm"
                           onClick={() => handleActivate(subject.id)}
                           title="Deactivate"
+                          disabled={loading || saving}
                         >
                           <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                         </Button>
@@ -307,18 +333,33 @@ export function CatalogSubjectsPage() {
                           size="sm"
                           onClick={() => handleActivate(subject.id)}
                           title="Activate"
+                          disabled={loading || saving}
                         >
                           <XCircle size={16} strokeWidth={2} aria-hidden="true" />
                         </Button>
                       )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDelete(subject.id)}
-                        title="Delete"
-                      >
-                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                      </Button>
+                      {canDelete ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDelete(subject.id, subject.subjectName)}
+                          title="Delete"
+                          disabled={loading || saving || deletingId === subject.id}
+                        >
+                          {deletingId === subject.id ? (
+                            <span>Deleting…</span>
+                          ) : (
+                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                          )}
+                        </Button>
+                      ) : (
+                        <span
+                          className="table-actions__disabled"
+                          title="You do not have permission to delete subjects."
+                        >
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -413,10 +454,15 @@ export function CatalogSubjectsPage() {
         title={confirmAction === 'delete' ? 'Delete Subject' : 'Activate Subject'}
         subtitle={
           confirmAction === 'delete'
-            ? 'This action cannot be undone.'
+            ? `Are you sure you want to delete the subject "${confirmTargetName}"? This action cannot be undone and may affect associated curriculum topics and subtopics.`
             : 'Activate this subject to make it available for selection.'
         }
       >
+        {confirmError && (
+          <div className="alert alert--error" role="alert" style={{ marginBottom: 16 }}>
+            {confirmError}
+          </div>
+        )}
         <div className="modal-form__actions">
           <Button variant="ghost" size="sm" onClick={() => setConfirmOpen(false)}>
             Cancel
@@ -425,9 +471,9 @@ export function CatalogSubjectsPage() {
             variant={confirmAction === 'delete' ? 'danger' : 'primary'}
             size="sm"
             onClick={handleConfirm}
-            disabled={saving}
+            disabled={deletingId === confirmTargetId || saving}
           >
-            {confirmAction === 'delete' ? 'Delete' : 'Activate'}
+            {deletingId === confirmTargetId ? 'Deleting…' : confirmAction === 'delete' ? 'Delete' : 'Activate'}
           </Button>
         </div>
       </Modal>
@@ -453,5 +499,3 @@ function SaveIcon({ size = 16, strokeWidth = 2 }: { size?: number; strokeWidth?:
     </svg>
   )
 }
-
-

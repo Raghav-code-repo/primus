@@ -8,7 +8,7 @@ import com.primus.catalog.entity.CurriculumVersion;
 
 
 
-public interface CurriculumVersionService {
+	public interface CurriculumVersionService {
 
 	List<CurriculumVersion> getAllSyllabus();
 	CurriculumVersion findSyllabusById(UUID id);
@@ -16,6 +16,7 @@ public interface CurriculumVersionService {
 	CurriculumVersion updateSyllabus(UUID id, CreateCurriculumVersionRequest updatedCurrVerReq);
 	void deleteSyllabus(UUID id);
 	CurriculumVersion findSyllabusByProgramCodeAndGradeCodeAndSubjectCodeAndVersionNo(Long pId, Long gId, Long sId, String vNo);
+	CurriculumVersion publishCurriculum(UUID id);
 	
     
 }

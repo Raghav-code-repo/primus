@@ -43,6 +43,13 @@ public class TopicServiceImpl implements TopicService {
 	}
 	
 	@Override
+	public List<Topic> getTopicsBySubjectId(Long subjectId) {
+		log.info("Retrieving master topics for subjectId={}", subjectId);
+		List<Topic> topics = topicRepository.findBySubjectIdOrderByTopicNameAsc(subjectId);
+		log.info("Retrieved {} master topics for subjectId={}", topics.size(), subjectId);
+		return topics;
+	}
+	@Override
 	public Topic getTopicById(Long id) {
 		Topic topic = topicRepository.findById(id).orElseThrow(() -> AcademicException.missing("Topic not found: " + id));
         return topic;

@@ -2,7 +2,12 @@ import { describe, expect, it, beforeEach } from 'vitest'
 import type { AxiosRequestConfig } from 'axios'
 
 import { academicCatalogClient } from '../client'
-import { curriculumSubtopicApi, curriculumTopicApi, topicApi } from '../academicCatalogApi'
+import {
+  curriculumApi,
+  curriculumSubtopicApi,
+  curriculumTopicApi,
+  topicApi,
+} from '../academicCatalogApi'
 
 interface Call {
   method?: string
@@ -91,6 +96,27 @@ describe('academic catalog API (curriculum endpoints)', () => {
     expect(calls[0]?.method).toBe('put')
     expect(calls[0]?.url).toBe('/api/v1/curriculum-topics/ct-9')
     expect(out).toEqual(body)
+  })
+
+  it('activates a curriculum topic with PATCH /{id}/activate', async () => {
+    respond(() => ({ id: 'ct-1', status: 'ACTIVE' }))
+    await curriculumTopicApi.activateCurriculumTopic('ct-1')
+    expect(calls[0]?.method).toBe('patch')
+    expect(calls[0]?.url).toBe('/api/v1/curriculum-topics/ct-1/activate')
+  })
+
+  it('activates a curriculum subtopic with PATCH /{id}/activate', async () => {
+    respond(() => ({ id: 'cs-1', status: 'ACTIVE' }))
+    await curriculumSubtopicApi.activateCurriculumSubtopic('cs-1')
+    expect(calls[0]?.method).toBe('patch')
+    expect(calls[0]?.url).toBe('/api/v1/curriculum-subtopics/cs-1/activate')
+  })
+
+  it('publishes a curriculum with PATCH /{id}/publish', async () => {
+    respond(() => ({ id: 'v-1', status: 'PUBLISHED' }))
+    await curriculumApi.publishCurriculum('v-1')
+    expect(calls[0]?.method).toBe('patch')
+    expect(calls[0]?.url).toBe('/api/v1/curriculums/v-1/publish')
   })
 
   it('returns the plain-text delete message', async () => {

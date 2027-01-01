@@ -13,7 +13,6 @@ import {
   topicApi,
 } from '../../api/academicCatalogApi'
 import type {
-  CatalogStatus,
   CurriculumSubtopic,
   CurriculumSubtopicRequest,
   CurriculumTopic,
@@ -22,7 +21,7 @@ import type {
   Topic,
 } from '../../types/academicCatalog'
 import { FormField } from '../../components/FormField'
-import { CATALOG_STATUS_OPTIONS, statusBadgeClass } from '../../utils/catalogStatus'
+import { statusBadgeClass } from '../../utils/catalogStatus'
 
 const PAGE_SIZE = 10
 
@@ -31,7 +30,6 @@ const EMPTY_FORM: CurriculumSubtopicRequest = {
   subtopicId: 0,
   displayOrder: 1,
   description: '',
-  status: 'DRAFT',
 }
 
 export function CatalogCurriculumSubtopicsPage() {
@@ -143,6 +141,11 @@ export function CatalogCurriculumSubtopicsPage() {
     return filtered.slice(start, start + PAGE_SIZE)
   }, [filtered, currentPage])
 
+  const canActivateSubtopic = (cst: CurriculumSubtopic) => {
+    const parent = curriculumTopicById.get(cst.curriculumTopicId)
+    return cst.status !== 'ACTIVE' && (!parent || curriculumById.get(parent.curriculumVersionId)?.status !== 'PUBLISHED')
+  }
+
   // Only offer master subtopics that belong to the master topic of the chosen curriculum topic.
   const subtopicOptions = useMemo(() => {
     const ct = curriculumTopicById.get(formData.curriculumTopicId)
@@ -157,15 +160,37 @@ export function CatalogCurriculumSubtopicsPage() {
   }
 
   const handleEdit = (cst: CurriculumSubtopic) => {
+    const parent = curriculumTopicById.get(cst.curriculumTopicId)
+    if (parent && curriculumById.get(parent.curriculumVersionId)?.status === 'PUBLISHED') {
+      toast({ variant: 'error', title: 'Edit blocked', description: 'Published curriculums cannot be modified.' })
+      return
+    }
     setEditingId(cst.id)
     setFormData({
       curriculumTopicId: cst.curriculumTopicId,
       subtopicId: cst.subtopicId,
       displayOrder: cst.displayOrder,
       description: cst.description ?? '',
-      status: cst.status ?? 'DRAFT',
     })
     setModalOpen(true)
+  }
+
+  const handleActivate = async (cst: CurriculumSubtopic) => {
+    const parent = curriculumTopicById.get(cst.curriculumTopicId)
+    if (parent && curriculumById.get(parent.curriculumVersionId)?.status === 'PUBLISHED') {
+      toast({ variant: 'error', title: 'Activation blocked', description: 'Cannot activate mappings in a PUBLISHED curriculum version.' })
+      return
+    }
+    setSaving(true)
+    try {
+      await curriculumSubtopicApi.activateCurriculumSubtopic(cst.id)
+      await loadData()
+      toast({ variant: 'success', title: 'Subtopic mapping activated', description: 'The subtopic mapping is now ACTIVE.' })
+    } catch (err: any) {
+      toast({ variant: 'error', title: 'Activate failed', description: err?.message || 'Unknown error' })
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -348,6 +373,11 @@ export function CatalogCurriculumSubtopicsPage() {
                       </span>
                     </td>
                     <td className="table-actions">
+                      {canActivateSubtopic(cst) && (
+                        <Button variant="ghost" size="sm" onClick={() => void handleActivate(cst)} disabled={saving} title="Activate subtopic mapping">
+                          Activate
+                        </Button>
+                      )}
                       <Button variant="ghost" size="sm" onClick={() => handleEdit(cst)} title="Edit">
                         <Edit2 size={16} strokeWidth={2} aria-hidden="true" />
                       </Button>
@@ -444,22 +474,6 @@ export function CatalogCurriculumSubtopicsPage() {
                 value={formData.description ?? ''}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               />
-            )}
-          </FormField>
-          <FormField id="status" label="Status">
-            {({ id }) => (
-              <select
-                id={id}
-                className="form-control form-control--select"
-                value={formData.status ?? 'DRAFT'}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value as CatalogStatus })}
-              >
-                {CATALOG_STATUS_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
             )}
           </FormField>
           <div className="modal-form__actions">

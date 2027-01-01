@@ -11,14 +11,13 @@ import {
   topicApi,
 } from '../../api/academicCatalogApi'
 import type {
-  CatalogStatus,
   CurriculumTopic,
   CurriculumTopicRequest,
   CurriculumVersion,
   Topic,
 } from '../../types/academicCatalog'
 import { FormField } from '../../components/FormField'
-import { CATALOG_STATUS_OPTIONS, statusBadgeClass } from '../../utils/catalogStatus'
+import { statusBadgeClass } from '../../utils/catalogStatus'
 
 const PAGE_SIZE = 10
 
@@ -27,7 +26,6 @@ const EMPTY_FORM: CurriculumTopicRequest = {
   topicId: 0,
   displayOrder: 1,
   description: '',
-  status: 'DRAFT',
 }
 
 export function CatalogCurriculumTopicsPage() {
@@ -132,15 +130,35 @@ export function CatalogCurriculumTopicsPage() {
   }
 
   const handleEdit = (ct: CurriculumTopic) => {
+    if (curriculumById.get(ct.curriculumVersionId)?.status === 'PUBLISHED') {
+      toast({ variant: 'error', title: 'Edit blocked', description: 'Published curriculums cannot be modified.' })
+      return
+    }
     setEditingId(ct.id)
     setFormData({
       curriculumVersionId: ct.curriculumVersionId,
       topicId: ct.topicId,
       displayOrder: ct.displayOrder,
       description: ct.description ?? '',
-      status: ct.status ?? 'DRAFT',
     })
     setModalOpen(true)
+  }
+
+  const handleActivate = async (ct: CurriculumTopic) => {
+    if (curriculumById.get(ct.curriculumVersionId)?.status === 'PUBLISHED') {
+      toast({ variant: 'error', title: 'Activation blocked', description: 'Cannot activate mappings in a PUBLISHED curriculum version.' })
+      return
+    }
+    setSaving(true)
+    try {
+      await curriculumTopicApi.activateCurriculumTopic(ct.id)
+      await loadData()
+      toast({ variant: 'success', title: 'Topic mapping activated', description: 'The topic mapping is now ACTIVE.' })
+    } catch (err: any) {
+      toast({ variant: 'error', title: 'Activate failed', description: err?.message || 'Unknown error' })
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -325,6 +343,11 @@ export function CatalogCurriculumTopicsPage() {
                       </span>
                     </td>
                     <td className="table-actions">
+                      {ct.status !== 'ACTIVE' && curriculumById.get(ct.curriculumVersionId)?.status !== 'PUBLISHED' && (
+                        <Button variant="ghost" size="sm" onClick={() => void handleActivate(ct)} disabled={saving} title="Activate topic mapping">
+                          Activate
+                        </Button>
+                      )}
                       <Button variant="ghost" size="sm" onClick={() => handleEdit(ct)} title="Edit">
                         <Edit2 size={16} strokeWidth={2} aria-hidden="true" />
                       </Button>
@@ -421,22 +444,6 @@ export function CatalogCurriculumTopicsPage() {
                 value={formData.description ?? ''}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               />
-            )}
-          </FormField>
-          <FormField id="status" label="Status">
-            {({ id }) => (
-              <select
-                id={id}
-                className="form-control form-control--select"
-                value={formData.status ?? 'DRAFT'}
-                onChange={(e) => setFormData({ ...formData, status: e.target.value as CatalogStatus })}
-              >
-                {CATALOG_STATUS_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
             )}
           </FormField>
           <div className="modal-form__actions">

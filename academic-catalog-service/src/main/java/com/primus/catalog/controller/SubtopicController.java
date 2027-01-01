@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.primus.catalog.dto.CreateSubtopicRequest;
+import com.primus.catalog.entity.CatalogStatus;
 import com.primus.catalog.entity.Subtopic;
 import com.primus.catalog.service.SubtopicService;
 
@@ -37,9 +38,36 @@ public class SubtopicController {
 	}
 	
 	@GetMapping
-	public ResponseEntity<List<Subtopic>> getAllSubtopics() {
-		List<Subtopic> subtopics = subtopicService.getAllSubtopics();
-		return ResponseEntity.ok(subtopics);
+	public ResponseEntity<List<Subtopic>> getAllSubtopics(
+			@RequestParam(required = false) Long topicId,
+			@RequestParam(required = false) String status) {
+		List<Subtopic> result;
+		if (topicId != null) {
+			final CatalogStatus subtopicStatus = resolveStatus(status);
+			log.info("Retrieving master subtopics for topicId={} status={}", topicId, subtopicStatus);
+			List<Subtopic> fetched = subtopicService.getSubtopicsByTopicId(topicId);
+			if (subtopicStatus != null) {
+				result = fetched.stream().filter(s -> s.getStatus() == subtopicStatus).toList();
+			} else {
+				result = fetched;
+			}
+		} else {
+			log.info("Retrieving all master subtopics");
+			result = subtopicService.getAllSubtopics();
+		}
+		return ResponseEntity.ok(result);
+	}
+
+	private static CatalogStatus resolveStatus(String status) {
+		if (status == null || status.isBlank()) {
+			return null;
+		}
+		try {
+			return CatalogStatus.valueOf(status.trim().toUpperCase());
+		} catch (IllegalArgumentException ex) {
+			log.warn("Ignoring invalid status filter: {}", status);
+			return null;
+		}
 	}
 
 	@GetMapping("/{id}")

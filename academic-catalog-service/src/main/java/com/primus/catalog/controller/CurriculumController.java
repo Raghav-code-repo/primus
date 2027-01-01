@@ -66,5 +66,10 @@ public class CurriculumController {
 		return ResponseEntity.ok(syllabusDto);
 	}
 
+	@PatchMapping("/{id}/publish")
+	public ResponseEntity<CurriculumVersion> publishCurriculum(@PathVariable UUID id) {
+		CurriculumVersion published = syllabusService.publishCurriculum(id);
+		return ResponseEntity.ok(published);
+	}
 
 }

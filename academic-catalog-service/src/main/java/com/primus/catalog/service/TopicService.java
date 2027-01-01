@@ -10,6 +10,7 @@ import com.primus.catalog.entity.Topic;
 public interface TopicService {
 	
 	List<Topic> getAllTopics();
+	List<Topic> getTopicsBySubjectId(Long subjectId);
 	Topic getTopicById(Long id);
 	Topic createTopic(CreateTopicRequest req);
 	Topic updateTopic(Long id, CreateTopicRequest updatedTopicReq);

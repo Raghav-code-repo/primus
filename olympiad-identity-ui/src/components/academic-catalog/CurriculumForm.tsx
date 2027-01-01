@@ -112,7 +112,7 @@ export function CurriculumForm({
   }
 
   const isDraft = editing?.status === 'DRAFT'
-  const canPublish = isDraft
+  const canEdit = !editing || isDraft
 
   if (!open) return null
 
@@ -296,10 +296,9 @@ export function CurriculumForm({
 
             {/* Section C: Validity and Status */}
             <section className="modal-section">
-              <h2 className="modal-section__title">Validity and Status</h2>
+              <h2 className="modal-section__title">Validity</h2>
               <p className="modal-section__subtitle">
-                Set the effective date range and publication status for this
-                curriculum version.
+                Set the effective date range for this curriculum version.
               </p>
               <div className="modal-section__fields form-grid">
                 <FormField
@@ -336,27 +335,7 @@ export function CurriculumForm({
                   )}
                 </FormField>
 
-                <FormField
-                  id="curriculumStatus"
-                  label="Status"
-                  required
-                  error={form.formState.errors.status?.message}
-                >
-                  {({ id, 'aria-invalid': ariaInvalid, 'aria-required': ariaRequired }: any) => (
-                    <select
-                      id={id}
-                      aria-invalid={ariaInvalid}
-                      aria-required={ariaRequired}
-                      {...form.register('status')}
-                      className="form-control form-control--select"
-                    >
-                      <option value="DRAFT">Draft</option>
-                      <option value="PUBLISHED">Published</option>
-                      <option value="ARCHIVED">Archived</option>
-                    </select>
-                  )}
-                </FormField>
-              </div>
+                </div>
             </section>
           </>
         )}
@@ -366,25 +345,16 @@ export function CurriculumForm({
             <Button variant="ghost" size="sm" onClick={onClose} disabled={saving}>
               Cancel
             </Button>
-            {canPublish && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  form.setValue('status', 'PUBLISHED')
-                  form.handleSubmit(handleSubmit)()
-                }}
-                disabled={saving}
-              >
-                {saving ? <Loader2 size={16} strokeWidth={2} /> : <Save size={16} strokeWidth={2} />}{' '}
-                Publish
-              </Button>
+            {editing && !isDraft && (
+              <Alert variant="warning" title="Read only">
+                Published curriculums cannot be edited. Create a new version to change them.
+              </Alert>
             )}
             <Button
               variant="primary"
               size="sm"
               type="submit"
-              disabled={saving}
+              disabled={!canEdit || saving}
             >
               {saving ? <Loader2 size={16} strokeWidth={2} /> : <Save size={16} strokeWidth={2} />}{' '}
               {saving ? 'Saving…' : editing ? 'Update Curriculum' : 'Create Curriculum'}

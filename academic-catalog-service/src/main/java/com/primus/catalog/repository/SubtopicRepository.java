@@ -1,5 +1,6 @@
 package com.primus.catalog.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -18,4 +19,7 @@ public interface SubtopicRepository extends JpaRepository<Subtopic, Long> {
     boolean existsByTopicIdAndSubtopicNameIgnoreCase(Long topicId, String subtopicName);
     boolean existsByTopicIdAndSubtopicNameIgnoreCaseAndIdNot(Long topicId, String subtopicName, Long id);
     boolean existsBySubtopicCode(String subtopicCode);
+
+    List<Subtopic> findByTopicIdOrderBySubtopicNameAsc(Long topicId);
+
 }

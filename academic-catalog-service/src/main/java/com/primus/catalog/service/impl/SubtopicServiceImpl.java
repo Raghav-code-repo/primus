@@ -42,6 +42,13 @@ public class SubtopicServiceImpl implements SubtopicService {
 	}
 	
 	@Override
+	public List<Subtopic> getSubtopicsByTopicId(Long topicId) {
+		log.info("Retrieving master subtopics for topicId={}", topicId);
+		List<Subtopic> subtopics = subtopicRepository.findByTopicIdOrderBySubtopicNameAsc(topicId);
+		log.info("Retrieved {} master subtopics for topicId={}", subtopics.size(), topicId);
+		return subtopics;
+	}
+	@Override
 	public Subtopic getSubtopicById(Long id) {
 		Subtopic subtopic = subtopicRepository.findById(id).orElseThrow(() -> AcademicException.missing("SubTopic does not exist with id: " + id));
         return subtopic;

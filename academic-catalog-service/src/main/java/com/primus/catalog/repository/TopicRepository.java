@@ -1,5 +1,6 @@
 package com.primus.catalog.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -25,4 +26,7 @@ public interface TopicRepository extends JpaRepository<Topic, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM Topic t WHERE t.id = :id")
     Optional<Topic> findByIdWithLock(@Param("id") Long id);
+
+    List<Topic> findBySubjectIdOrderByTopicNameAsc(Long subjectId);
+
 }

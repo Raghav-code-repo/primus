@@ -26,6 +26,13 @@ public class CurriculumSubtopic {
     @Column(name = "display_order", nullable = false)
     private Integer displayOrder;
     
+    @Column(name = "subtopic_description", length = 1000)
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private CatalogStatus status;
+
     @Column(name = "created_at", nullable = false, updatable = false)
 	@CreationTimestamp
 	private Instant createdAt;
@@ -66,6 +73,22 @@ public class CurriculumSubtopic {
 		this.displayOrder = displayOrder;
 	}
 
+	public String getDescription() {
+		return description;
+	}
+
+	public void setDescription(String description) {
+		this.description = description;
+	}
+
+	public CatalogStatus getStatus() {
+		return status;
+	}
+
+	public void setStatus(CatalogStatus status) {
+		this.status = status;
+	}
+
 	public Instant getCreatedAt() {
 		return createdAt;
 	}
@@ -82,9 +105,9 @@ public class CurriculumSubtopic {
 		this.updatedAt = updatedAt;
 	}
 	
+	
 
 }
-
 
 
 

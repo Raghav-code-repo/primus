@@ -48,6 +48,14 @@ import {
   Book,
   BarChart,
   Plus,
+  Inbox,
+  UserCheck,
+  BadgeCheck,
+  CalendarCheck,
+  Send,
+  Globe,
+  RotateCcw,
+  CircleX,
 } from 'lucide-react'
 
 import { useAuth } from '../auth/useAuth'
@@ -99,6 +107,14 @@ const ICONS: Record<string, React.ComponentType<{ size?: number; strokeWidth?: n
   Book,
   BarChart,
   Plus,
+  Inbox,
+  UserCheck,
+  BadgeCheck,
+  CalendarCheck,
+  Send,
+  Globe,
+  RotateCcw,
+  CircleX,
 }
 
 function Icon({

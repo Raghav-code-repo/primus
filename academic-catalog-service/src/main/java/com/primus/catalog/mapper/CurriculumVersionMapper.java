@@ -31,7 +31,7 @@ public class CurriculumVersionMapper {
 		syllabus.setVersionName(req.versionName());
 		syllabus.setEffectiveFrom(req.effectiveFrom());
 		syllabus.setEffectiveTo(req.effectiveTo());
-		syllabus.setStatus(req.status());
+		syllabus.setStatus(oldSyllabusDto.getStatus());
 		return syllabus;
 	}
 

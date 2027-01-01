@@ -1,0 +1,4371 @@
+--
+-- PostgreSQL database dump
+--
+
+\restrict MvSDNWwbgZninrkFuKKDIzvmD1eAzgc29B4Wl5ysEc5kI4GeuWS71z9gP5LI0hs
+
+-- Dumped from database version 17.11
+-- Dumped by pg_dump version 17.11
+
+-- Started on 2027-01-01 12:52:09 UTC
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+--
+-- TOC entry 3 (class 3079 OID 16396)
+-- Name: pgcrypto; Type: EXTENSION; Schema: -; Owner: -
+--
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;
+
+
+--
+-- TOC entry 4177 (class 0 OID 0)
+-- Dependencies: 3
+-- Name: EXTENSION pgcrypto; Type: COMMENT; Schema: -; Owner: 
+--
+
+COMMENT ON EXTENSION pgcrypto IS 'cryptographic functions';
+
+
+--
+-- TOC entry 2 (class 3079 OID 16385)
+-- Name: uuid-ossp; Type: EXTENSION; Schema: -; Owner: -
+--
+
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA public;
+
+
+--
+-- TOC entry 4178 (class 0 OID 0)
+-- Dependencies: 2
+-- Name: EXTENSION "uuid-ossp"; Type: COMMENT; Schema: -; Owner: 
+--
+
+COMMENT ON EXTENSION "uuid-ossp" IS 'generate universally unique identifiers (UUIDs)';
+
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- TOC entry 262 (class 1259 OID 16869)
+-- Name: attendance_records; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.attendance_records (
+    id bigint NOT NULL,
+    session_id bigint NOT NULL,
+    student_id bigint NOT NULL,
+    joined_at timestamp with time zone,
+    left_at timestamp with time zone,
+    total_duration_minutes integer DEFAULT 0 NOT NULL,
+    status character varying(30) DEFAULT 'PRESENT'::character varying NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT attendance_records_status_check CHECK (((status)::text = ANY ((ARRAY['PRESENT'::character varying, 'LATE'::character varying, 'ABSENT'::character varying, 'EXCUSED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.attendance_records OWNER TO olympiad_user;
+
+--
+-- TOC entry 261 (class 1259 OID 16868)
+-- Name: attendance_records_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.attendance_records_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.attendance_records_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4179 (class 0 OID 0)
+-- Dependencies: 261
+-- Name: attendance_records_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.attendance_records_id_seq OWNED BY public.attendance_records.id;
+
+
+--
+-- TOC entry 233 (class 1259 OID 16552)
+-- Name: audit_logs; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.audit_logs (
+    id bigint NOT NULL,
+    user_id bigint,
+    actor_email character varying(255),
+    action character varying(100) NOT NULL,
+    entity_type character varying(100) NOT NULL,
+    entity_id character varying(100),
+    details jsonb,
+    ip_address character varying(50),
+    user_agent character varying(255),
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.audit_logs OWNER TO olympiad_user;
+
+--
+-- TOC entry 232 (class 1259 OID 16551)
+-- Name: audit_logs_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.audit_logs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.audit_logs_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4180 (class 0 OID 0)
+-- Dependencies: 232
+-- Name: audit_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.audit_logs_id_seq OWNED BY public.audit_logs.id;
+
+
+--
+-- TOC entry 260 (class 1259 OID 16838)
+-- Name: class_sessions; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.class_sessions (
+    id bigint NOT NULL,
+    course_id bigint NOT NULL,
+    instructor_id bigint NOT NULL,
+    title character varying(200) NOT NULL,
+    description text,
+    start_time timestamp with time zone NOT NULL,
+    end_time timestamp with time zone NOT NULL,
+    time_zone character varying(50) DEFAULT 'UTC'::character varying NOT NULL,
+    status character varying(30) DEFAULT 'UPCOMING'::character varying NOT NULL,
+    provider_room_id character varying(150),
+    recording_url text,
+    recording_status character varying(30) DEFAULT 'NONE'::character varying,
+    version bigint DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT class_sessions_recording_status_check CHECK (((recording_status)::text = ANY ((ARRAY['NONE'::character varying, 'PROCESSING'::character varying, 'AVAILABLE'::character varying, 'FAILED'::character varying])::text[]))),
+    CONSTRAINT class_sessions_status_check CHECK (((status)::text = ANY ((ARRAY['UPCOMING'::character varying, 'JOIN_AVAILABLE'::character varying, 'LIVE'::character varying, 'ENDED'::character varying, 'CANCELLED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.class_sessions OWNER TO olympiad_user;
+
+--
+-- TOC entry 259 (class 1259 OID 16837)
+-- Name: class_sessions_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.class_sessions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.class_sessions_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4181 (class 0 OID 0)
+-- Dependencies: 259
+-- Name: class_sessions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.class_sessions_id_seq OWNED BY public.class_sessions.id;
+
+
+--
+-- TOC entry 286 (class 1259 OID 17173)
+-- Name: content_documents; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.content_documents (
+    id bigint NOT NULL,
+    title character varying(200) NOT NULL,
+    content_type character varying(50) NOT NULL,
+    subject_id bigint NOT NULL,
+    grade_id bigint NOT NULL,
+    olympiad_program_id bigint,
+    topic_id bigint,
+    language character varying(10) DEFAULT 'en'::character varying NOT NULL,
+    description text,
+    author_id bigint NOT NULL,
+    status character varying(30) DEFAULT 'DRAFT'::character varying NOT NULL,
+    published_version_id bigint,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT content_documents_content_type_check CHECK (((content_type)::text = ANY ((ARRAY['LESSON_NOTE'::character varying, 'WORKSHEET'::character varying, 'REVISION_PACK'::character varying, 'STUDY_MATERIAL'::character varying])::text[]))),
+    CONSTRAINT content_documents_status_check CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'PENDING_REVIEW'::character varying, 'CHANGES_REQUESTED'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying, 'PUBLISHED'::character varying, 'ARCHIVED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.content_documents OWNER TO olympiad_user;
+
+--
+-- TOC entry 285 (class 1259 OID 17172)
+-- Name: content_documents_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.content_documents_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.content_documents_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4182 (class 0 OID 0)
+-- Dependencies: 285
+-- Name: content_documents_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.content_documents_id_seq OWNED BY public.content_documents.id;
+
+
+--
+-- TOC entry 290 (class 1259 OID 17237)
+-- Name: content_review_assignments; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.content_review_assignments (
+    id bigint NOT NULL,
+    document_version_id bigint NOT NULL,
+    reviewer_id bigint NOT NULL,
+    assigned_by bigint NOT NULL,
+    status character varying(30) DEFAULT 'PENDING'::character varying NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT content_review_assignments_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'IN_REVIEW'::character varying, 'COMPLETED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.content_review_assignments OWNER TO olympiad_user;
+
+--
+-- TOC entry 289 (class 1259 OID 17236)
+-- Name: content_review_assignments_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.content_review_assignments_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.content_review_assignments_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4183 (class 0 OID 0)
+-- Dependencies: 289
+-- Name: content_review_assignments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.content_review_assignments_id_seq OWNED BY public.content_review_assignments.id;
+
+
+--
+-- TOC entry 292 (class 1259 OID 17262)
+-- Name: content_review_comments; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.content_review_comments (
+    id bigint NOT NULL,
+    document_version_id bigint NOT NULL,
+    author_id bigint NOT NULL,
+    page_number integer,
+    is_internal_only boolean DEFAULT false NOT NULL,
+    comment_text text NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.content_review_comments OWNER TO olympiad_user;
+
+--
+-- TOC entry 291 (class 1259 OID 17261)
+-- Name: content_review_comments_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.content_review_comments_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.content_review_comments_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4184 (class 0 OID 0)
+-- Dependencies: 291
+-- Name: content_review_comments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.content_review_comments_id_seq OWNED BY public.content_review_comments.id;
+
+
+--
+-- TOC entry 294 (class 1259 OID 17283)
+-- Name: content_review_decisions; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.content_review_decisions (
+    id bigint NOT NULL,
+    document_version_id bigint NOT NULL,
+    reviewer_id bigint NOT NULL,
+    decision character varying(30) NOT NULL,
+    checklist_results jsonb,
+    feedback_notes text NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT content_review_decisions_decision_check CHECK (((decision)::text = ANY ((ARRAY['APPROVED'::character varying, 'CHANGES_REQUESTED'::character varying, 'REJECTED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.content_review_decisions OWNER TO olympiad_user;
+
+--
+-- TOC entry 293 (class 1259 OID 17282)
+-- Name: content_review_decisions_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.content_review_decisions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.content_review_decisions_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4185 (class 0 OID 0)
+-- Dependencies: 293
+-- Name: content_review_decisions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.content_review_decisions_id_seq OWNED BY public.content_review_decisions.id;
+
+
+--
+-- TOC entry 288 (class 1259 OID 17215)
+-- Name: content_versions; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.content_versions (
+    id bigint NOT NULL,
+    document_id bigint NOT NULL,
+    version_number integer NOT NULL,
+    file_storage_key character varying(255) NOT NULL,
+    file_name character varying(255) NOT NULL,
+    file_size_bytes bigint NOT NULL,
+    page_count integer,
+    sha256_checksum character varying(64) NOT NULL,
+    source_attribution character varying(255),
+    license character varying(100),
+    uploaded_by bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.content_versions OWNER TO olympiad_user;
+
+--
+-- TOC entry 287 (class 1259 OID 17214)
+-- Name: content_versions_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.content_versions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.content_versions_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4186 (class 0 OID 0)
+-- Dependencies: 287
+-- Name: content_versions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.content_versions_id_seq OWNED BY public.content_versions.id;
+
+
+--
+-- TOC entry 246 (class 1259 OID 16687)
+-- Name: course_instructors; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.course_instructors (
+    course_id bigint NOT NULL,
+    instructor_id bigint NOT NULL,
+    role_in_course character varying(50) DEFAULT 'CO_INSTRUCTOR'::character varying
+);
+
+
+ALTER TABLE public.course_instructors OWNER TO olympiad_user;
+
+--
+-- TOC entry 245 (class 1259 OID 16672)
+-- Name: course_modules; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.course_modules (
+    id bigint NOT NULL,
+    course_id bigint NOT NULL,
+    title character varying(150) NOT NULL,
+    description text,
+    sequence_order integer NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.course_modules OWNER TO olympiad_user;
+
+--
+-- TOC entry 244 (class 1259 OID 16671)
+-- Name: course_modules_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.course_modules_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.course_modules_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4187 (class 0 OID 0)
+-- Dependencies: 244
+-- Name: course_modules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.course_modules_id_seq OWNED BY public.course_modules.id;
+
+
+--
+-- TOC entry 248 (class 1259 OID 16704)
+-- Name: course_resources; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.course_resources (
+    id bigint NOT NULL,
+    course_id bigint NOT NULL,
+    module_id bigint,
+    title character varying(200) NOT NULL,
+    resource_type character varying(50) NOT NULL,
+    resource_url text NOT NULL,
+    file_size_bytes bigint,
+    is_downloadable boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT course_resources_resource_type_check CHECK (((resource_type)::text = ANY ((ARRAY['PDF'::character varying, 'LINK'::character varying, 'VIDEO'::character varying, 'DOCUMENT'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.course_resources OWNER TO olympiad_user;
+
+--
+-- TOC entry 247 (class 1259 OID 16703)
+-- Name: course_resources_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.course_resources_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.course_resources_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4188 (class 0 OID 0)
+-- Dependencies: 247
+-- Name: course_resources_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.course_resources_id_seq OWNED BY public.course_resources.id;
+
+
+--
+-- TOC entry 243 (class 1259 OID 16628)
+-- Name: courses; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.courses (
+    id bigint NOT NULL,
+    slug character varying(150) NOT NULL,
+    title character varying(200) NOT NULL,
+    description text NOT NULL,
+    subject_id bigint NOT NULL,
+    grade_id bigint NOT NULL,
+    olympiad_program_id bigint,
+    primary_instructor_id bigint,
+    duration_weeks integer DEFAULT 12 NOT NULL,
+    capacity integer DEFAULT 50 NOT NULL,
+    price_cents bigint DEFAULT 0 NOT NULL,
+    currency character varying(10) DEFAULT 'USD'::character varying NOT NULL,
+    status character varying(30) DEFAULT 'DRAFT'::character varying NOT NULL,
+    learning_objectives jsonb,
+    prerequisites text,
+    version bigint DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT courses_status_check CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'PUBLISHED'::character varying, 'ARCHIVED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.courses OWNER TO olympiad_user;
+
+--
+-- TOC entry 242 (class 1259 OID 16627)
+-- Name: courses_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.courses_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.courses_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4189 (class 0 OID 0)
+-- Dependencies: 242
+-- Name: courses_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.courses_id_seq OWNED BY public.courses.id;
+
+
+--
+-- TOC entry 231 (class 1259 OID 16536)
+-- Name: email_verification_tokens; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.email_verification_tokens (
+    id bigint NOT NULL,
+    token_hash character varying(255) NOT NULL,
+    user_id bigint NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    used_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.email_verification_tokens OWNER TO olympiad_user;
+
+--
+-- TOC entry 230 (class 1259 OID 16535)
+-- Name: email_verification_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.email_verification_tokens_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.email_verification_tokens_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4190 (class 0 OID 0)
+-- Dependencies: 230
+-- Name: email_verification_tokens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.email_verification_tokens_id_seq OWNED BY public.email_verification_tokens.id;
+
+
+--
+-- TOC entry 254 (class 1259 OID 16764)
+-- Name: enrollments; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.enrollments (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    course_id bigint NOT NULL,
+    status character varying(30) DEFAULT 'ENROLLED'::character varying NOT NULL,
+    enrolled_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    expires_at timestamp with time zone,
+    CONSTRAINT enrollments_status_check CHECK (((status)::text = ANY ((ARRAY['ENROLLED'::character varying, 'COMPLETED'::character varying, 'DROPPED'::character varying, 'SUSPENDED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.enrollments OWNER TO olympiad_user;
+
+--
+-- TOC entry 253 (class 1259 OID 16763)
+-- Name: enrollments_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.enrollments_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.enrollments_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4191 (class 0 OID 0)
+-- Dependencies: 253
+-- Name: enrollments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.enrollments_id_seq OWNED BY public.enrollments.id;
+
+
+--
+-- TOC entry 219 (class 1259 OID 16437)
+-- Name: flyway_schema_history; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.flyway_schema_history (
+    installed_rank integer NOT NULL,
+    version character varying(50),
+    description character varying(200) NOT NULL,
+    type character varying(20) NOT NULL,
+    script character varying(1000) NOT NULL,
+    checksum integer,
+    installed_by character varying(100) NOT NULL,
+    installed_on timestamp without time zone DEFAULT now() NOT NULL,
+    execution_time integer NOT NULL,
+    success boolean NOT NULL
+);
+
+
+ALTER TABLE public.flyway_schema_history OWNER TO olympiad_user;
+
+--
+-- TOC entry 237 (class 1259 OID 16582)
+-- Name: grades; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.grades (
+    id bigint NOT NULL,
+    code character varying(20) NOT NULL,
+    display_name character varying(50) NOT NULL,
+    level_order integer NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.grades OWNER TO olympiad_user;
+
+--
+-- TOC entry 236 (class 1259 OID 16581)
+-- Name: grades_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.grades_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.grades_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4192 (class 0 OID 0)
+-- Dependencies: 236
+-- Name: grades_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.grades_id_seq OWNED BY public.grades.id;
+
+
+--
+-- TOC entry 296 (class 1259 OID 17304)
+-- Name: notifications; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.notifications (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    title character varying(150) NOT NULL,
+    content text NOT NULL,
+    type character varying(50) NOT NULL,
+    is_read boolean DEFAULT false NOT NULL,
+    link_url text,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.notifications OWNER TO olympiad_user;
+
+--
+-- TOC entry 295 (class 1259 OID 17303)
+-- Name: notifications_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.notifications_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.notifications_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4193 (class 0 OID 0)
+-- Dependencies: 295
+-- Name: notifications_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.notifications_id_seq OWNED BY public.notifications.id;
+
+
+--
+-- TOC entry 239 (class 1259 OID 16592)
+-- Name: olympiad_programs; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.olympiad_programs (
+    id bigint NOT NULL,
+    code character varying(50) NOT NULL,
+    name character varying(150) NOT NULL,
+    organizer character varying(150),
+    country_scope character varying(50) DEFAULT 'INTERNATIONAL'::character varying,
+    description text,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.olympiad_programs OWNER TO olympiad_user;
+
+--
+-- TOC entry 238 (class 1259 OID 16591)
+-- Name: olympiad_programs_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.olympiad_programs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.olympiad_programs_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4194 (class 0 OID 0)
+-- Dependencies: 238
+-- Name: olympiad_programs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.olympiad_programs_id_seq OWNED BY public.olympiad_programs.id;
+
+
+--
+-- TOC entry 229 (class 1259 OID 16520)
+-- Name: password_reset_tokens; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.password_reset_tokens (
+    id bigint NOT NULL,
+    token_hash character varying(255) NOT NULL,
+    user_id bigint NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    used_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.password_reset_tokens OWNER TO olympiad_user;
+
+--
+-- TOC entry 228 (class 1259 OID 16519)
+-- Name: password_reset_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.password_reset_tokens_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.password_reset_tokens_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4195 (class 0 OID 0)
+-- Dependencies: 228
+-- Name: password_reset_tokens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.password_reset_tokens_id_seq OWNED BY public.password_reset_tokens.id;
+
+
+--
+-- TOC entry 258 (class 1259 OID 16825)
+-- Name: payment_webhook_events; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.payment_webhook_events (
+    id bigint NOT NULL,
+    provider character varying(50) NOT NULL,
+    provider_event_id character varying(150) NOT NULL,
+    event_type character varying(100) NOT NULL,
+    payload jsonb NOT NULL,
+    processed boolean DEFAULT false NOT NULL,
+    processed_at timestamp with time zone,
+    error_message text,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.payment_webhook_events OWNER TO olympiad_user;
+
+--
+-- TOC entry 257 (class 1259 OID 16824)
+-- Name: payment_webhook_events_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.payment_webhook_events_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.payment_webhook_events_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4196 (class 0 OID 0)
+-- Dependencies: 257
+-- Name: payment_webhook_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.payment_webhook_events_id_seq OWNED BY public.payment_webhook_events.id;
+
+
+--
+-- TOC entry 256 (class 1259 OID 16788)
+-- Name: payments; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.payments (
+    id bigint NOT NULL,
+    transaction_reference character varying(100) NOT NULL,
+    user_id bigint NOT NULL,
+    course_id bigint,
+    subscription_id bigint,
+    amount_cents bigint NOT NULL,
+    currency character varying(10) DEFAULT 'USD'::character varying NOT NULL,
+    provider character varying(50) DEFAULT 'MOCK'::character varying NOT NULL,
+    provider_payment_id character varying(150),
+    status character varying(30) DEFAULT 'PENDING'::character varying NOT NULL,
+    idempotency_key character varying(100),
+    failure_reason text,
+    version bigint DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT payments_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'SUCCESS'::character varying, 'FAILED'::character varying, 'CANCELLED'::character varying, 'REFUNDED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.payments OWNER TO olympiad_user;
+
+--
+-- TOC entry 255 (class 1259 OID 16787)
+-- Name: payments_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.payments_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.payments_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4197 (class 0 OID 0)
+-- Dependencies: 255
+-- Name: payments_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.payments_id_seq OWNED BY public.payments.id;
+
+
+--
+-- TOC entry 221 (class 1259 OID 16447)
+-- Name: permissions; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.permissions (
+    id bigint NOT NULL,
+    name character varying(100) NOT NULL,
+    category character varying(50) NOT NULL,
+    description character varying(255) NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.permissions OWNER TO olympiad_user;
+
+--
+-- TOC entry 220 (class 1259 OID 16446)
+-- Name: permissions_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.permissions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.permissions_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4198 (class 0 OID 0)
+-- Dependencies: 220
+-- Name: permissions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.permissions_id_seq OWNED BY public.permissions.id;
+
+
+--
+-- TOC entry 272 (class 1259 OID 17005)
+-- Name: question_import_jobs; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.question_import_jobs (
+    id bigint NOT NULL,
+    file_name character varying(255) NOT NULL,
+    file_format character varying(10) NOT NULL,
+    uploaded_by bigint NOT NULL,
+    is_dry_run boolean DEFAULT false NOT NULL,
+    status character varying(30) DEFAULT 'PENDING'::character varying NOT NULL,
+    total_rows integer DEFAULT 0 NOT NULL,
+    created_count integer DEFAULT 0 NOT NULL,
+    updated_count integer DEFAULT 0 NOT NULL,
+    skipped_count integer DEFAULT 0 NOT NULL,
+    error_count integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    finished_at timestamp with time zone,
+    CONSTRAINT question_import_jobs_file_format_check CHECK (((file_format)::text = ANY ((ARRAY['CSV'::character varying, 'XLSX'::character varying])::text[]))),
+    CONSTRAINT question_import_jobs_status_check CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'PROCESSING'::character varying, 'COMPLETED'::character varying, 'FAILED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.question_import_jobs OWNER TO olympiad_user;
+
+--
+-- TOC entry 271 (class 1259 OID 17004)
+-- Name: question_import_jobs_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.question_import_jobs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.question_import_jobs_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4199 (class 0 OID 0)
+-- Dependencies: 271
+-- Name: question_import_jobs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.question_import_jobs_id_seq OWNED BY public.question_import_jobs.id;
+
+
+--
+-- TOC entry 274 (class 1259 OID 17027)
+-- Name: question_import_rows; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.question_import_rows (
+    id bigint NOT NULL,
+    job_id bigint NOT NULL,
+    row_number integer NOT NULL,
+    external_id character varying(100),
+    status character varying(30) NOT NULL,
+    raw_data jsonb NOT NULL,
+    error_message text,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT question_import_rows_status_check CHECK (((status)::text = ANY ((ARRAY['SUCCESS'::character varying, 'SKIPPED'::character varying, 'ERROR'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.question_import_rows OWNER TO olympiad_user;
+
+--
+-- TOC entry 273 (class 1259 OID 17026)
+-- Name: question_import_rows_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.question_import_rows_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.question_import_rows_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4200 (class 0 OID 0)
+-- Dependencies: 273
+-- Name: question_import_rows_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.question_import_rows_id_seq OWNED BY public.question_import_rows.id;
+
+
+--
+-- TOC entry 268 (class 1259 OID 16961)
+-- Name: question_options; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.question_options (
+    id bigint NOT NULL,
+    question_version_id bigint NOT NULL,
+    option_order integer NOT NULL,
+    option_text text NOT NULL,
+    is_correct boolean DEFAULT false NOT NULL,
+    explanation text
+);
+
+
+ALTER TABLE public.question_options OWNER TO olympiad_user;
+
+--
+-- TOC entry 267 (class 1259 OID 16960)
+-- Name: question_options_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.question_options_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.question_options_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4201 (class 0 OID 0)
+-- Dependencies: 267
+-- Name: question_options_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.question_options_id_seq OWNED BY public.question_options.id;
+
+
+--
+-- TOC entry 270 (class 1259 OID 16978)
+-- Name: question_review_decisions; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.question_review_decisions (
+    id bigint NOT NULL,
+    question_id bigint NOT NULL,
+    question_version_id bigint NOT NULL,
+    reviewer_id bigint NOT NULL,
+    decision character varying(30) NOT NULL,
+    comments text NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT question_review_decisions_decision_check CHECK (((decision)::text = ANY ((ARRAY['APPROVED'::character varying, 'CHANGES_REQUESTED'::character varying, 'REJECTED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.question_review_decisions OWNER TO olympiad_user;
+
+--
+-- TOC entry 269 (class 1259 OID 16977)
+-- Name: question_review_decisions_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.question_review_decisions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.question_review_decisions_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4202 (class 0 OID 0)
+-- Dependencies: 269
+-- Name: question_review_decisions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.question_review_decisions_id_seq OWNED BY public.question_review_decisions.id;
+
+
+--
+-- TOC entry 266 (class 1259 OID 16937)
+-- Name: question_versions; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.question_versions (
+    id bigint NOT NULL,
+    question_id bigint NOT NULL,
+    version_number integer NOT NULL,
+    prompt text NOT NULL,
+    explanation text,
+    points integer DEFAULT 1 NOT NULL,
+    language character varying(10) DEFAULT 'en'::character varying NOT NULL,
+    image_url text,
+    source_attribution character varying(255),
+    license character varying(100),
+    created_by bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.question_versions OWNER TO olympiad_user;
+
+--
+-- TOC entry 265 (class 1259 OID 16936)
+-- Name: question_versions_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.question_versions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.question_versions_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4203 (class 0 OID 0)
+-- Dependencies: 265
+-- Name: question_versions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.question_versions_id_seq OWNED BY public.question_versions.id;
+
+
+--
+-- TOC entry 264 (class 1259 OID 16892)
+-- Name: questions; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.questions (
+    id bigint NOT NULL,
+    uuid uuid DEFAULT gen_random_uuid() NOT NULL,
+    subject_id bigint NOT NULL,
+    grade_id bigint NOT NULL,
+    olympiad_program_id bigint,
+    topic_id bigint,
+    question_type character varying(30) NOT NULL,
+    difficulty character varying(30) NOT NULL,
+    status character varying(30) DEFAULT 'DRAFT'::character varying NOT NULL,
+    active_version_id bigint,
+    author_id bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT questions_difficulty_check CHECK (((difficulty)::text = ANY ((ARRAY['EASY'::character varying, 'MEDIUM'::character varying, 'HARD'::character varying, 'OLYMPIAD'::character varying])::text[]))),
+    CONSTRAINT questions_question_type_check CHECK (((question_type)::text = ANY ((ARRAY['MCQ'::character varying, 'TRUE_FALSE'::character varying])::text[]))),
+    CONSTRAINT questions_status_check CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'PENDING_REVIEW'::character varying, 'CHANGES_REQUESTED'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying, 'ARCHIVED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.questions OWNER TO olympiad_user;
+
+--
+-- TOC entry 263 (class 1259 OID 16891)
+-- Name: questions_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.questions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.questions_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4204 (class 0 OID 0)
+-- Dependencies: 263
+-- Name: questions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.questions_id_seq OWNED BY public.questions.id;
+
+
+--
+-- TOC entry 284 (class 1259 OID 17147)
+-- Name: quiz_answers; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.quiz_answers (
+    id bigint NOT NULL,
+    submission_id bigint NOT NULL,
+    question_id bigint NOT NULL,
+    selected_option_id bigint,
+    is_correct boolean NOT NULL,
+    awarded_points integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.quiz_answers OWNER TO olympiad_user;
+
+--
+-- TOC entry 283 (class 1259 OID 17146)
+-- Name: quiz_answers_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.quiz_answers_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.quiz_answers_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4205 (class 0 OID 0)
+-- Dependencies: 283
+-- Name: quiz_answers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.quiz_answers_id_seq OWNED BY public.quiz_answers.id;
+
+
+--
+-- TOC entry 278 (class 1259 OID 17074)
+-- Name: quiz_questions; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.quiz_questions (
+    id bigint NOT NULL,
+    quiz_id bigint NOT NULL,
+    question_id bigint NOT NULL,
+    sequence_order integer NOT NULL,
+    custom_points integer
+);
+
+
+ALTER TABLE public.quiz_questions OWNER TO olympiad_user;
+
+--
+-- TOC entry 277 (class 1259 OID 17073)
+-- Name: quiz_questions_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.quiz_questions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.quiz_questions_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4206 (class 0 OID 0)
+-- Dependencies: 277
+-- Name: quiz_questions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.quiz_questions_id_seq OWNED BY public.quiz_questions.id;
+
+
+--
+-- TOC entry 280 (class 1259 OID 17093)
+-- Name: quiz_runs; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.quiz_runs (
+    id bigint NOT NULL,
+    quiz_id bigint NOT NULL,
+    session_id bigint,
+    pushed_by bigint NOT NULL,
+    status character varying(30) DEFAULT 'ACTIVE'::character varying NOT NULL,
+    started_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    closed_at timestamp with time zone,
+    CONSTRAINT quiz_runs_status_check CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'CLOSED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.quiz_runs OWNER TO olympiad_user;
+
+--
+-- TOC entry 279 (class 1259 OID 17092)
+-- Name: quiz_runs_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.quiz_runs_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.quiz_runs_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4207 (class 0 OID 0)
+-- Dependencies: 279
+-- Name: quiz_runs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.quiz_runs_id_seq OWNED BY public.quiz_runs.id;
+
+
+--
+-- TOC entry 282 (class 1259 OID 17118)
+-- Name: quiz_submissions; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.quiz_submissions (
+    id bigint NOT NULL,
+    quiz_id bigint NOT NULL,
+    quiz_run_id bigint,
+    student_id bigint NOT NULL,
+    attempt_number integer DEFAULT 1 NOT NULL,
+    score integer DEFAULT 0 NOT NULL,
+    total_possible_score integer NOT NULL,
+    passed boolean DEFAULT false NOT NULL,
+    started_at timestamp with time zone NOT NULL,
+    submitted_at timestamp with time zone NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.quiz_submissions OWNER TO olympiad_user;
+
+--
+-- TOC entry 281 (class 1259 OID 17117)
+-- Name: quiz_submissions_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.quiz_submissions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.quiz_submissions_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4208 (class 0 OID 0)
+-- Dependencies: 281
+-- Name: quiz_submissions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.quiz_submissions_id_seq OWNED BY public.quiz_submissions.id;
+
+
+--
+-- TOC entry 276 (class 1259 OID 17044)
+-- Name: quizzes; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.quizzes (
+    id bigint NOT NULL,
+    course_id bigint NOT NULL,
+    created_by bigint NOT NULL,
+    title character varying(200) NOT NULL,
+    description text,
+    duration_minutes integer DEFAULT 30 NOT NULL,
+    max_attempts integer DEFAULT 1 NOT NULL,
+    shuffle_questions boolean DEFAULT true NOT NULL,
+    shuffle_options boolean DEFAULT true NOT NULL,
+    reveal_answers_immediately boolean DEFAULT false NOT NULL,
+    points_to_pass integer DEFAULT 60 NOT NULL,
+    status character varying(30) DEFAULT 'DRAFT'::character varying NOT NULL,
+    version bigint DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT quizzes_status_check CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'PUBLISHED'::character varying, 'ARCHIVED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.quizzes OWNER TO olympiad_user;
+
+--
+-- TOC entry 275 (class 1259 OID 17043)
+-- Name: quizzes_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.quizzes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.quizzes_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4209 (class 0 OID 0)
+-- Dependencies: 275
+-- Name: quizzes_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.quizzes_id_seq OWNED BY public.quizzes.id;
+
+
+--
+-- TOC entry 224 (class 1259 OID 16468)
+-- Name: role_permissions; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.role_permissions (
+    role_id bigint NOT NULL,
+    permission_id bigint NOT NULL
+);
+
+
+ALTER TABLE public.role_permissions OWNER TO olympiad_user;
+
+--
+-- TOC entry 223 (class 1259 OID 16457)
+-- Name: roles; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.roles (
+    id bigint NOT NULL,
+    name character varying(50) NOT NULL,
+    display_name character varying(100) NOT NULL,
+    description character varying(255),
+    is_system_role boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.roles OWNER TO olympiad_user;
+
+--
+-- TOC entry 222 (class 1259 OID 16456)
+-- Name: roles_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.roles_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.roles_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4210 (class 0 OID 0)
+-- Dependencies: 222
+-- Name: roles_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.roles_id_seq OWNED BY public.roles.id;
+
+
+--
+-- TOC entry 235 (class 1259 OID 16570)
+-- Name: subjects; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.subjects (
+    id bigint NOT NULL,
+    code character varying(50) NOT NULL,
+    name character varying(100) NOT NULL,
+    description text,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.subjects OWNER TO olympiad_user;
+
+--
+-- TOC entry 234 (class 1259 OID 16569)
+-- Name: subjects_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.subjects_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.subjects_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4211 (class 0 OID 0)
+-- Dependencies: 234
+-- Name: subjects_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.subjects_id_seq OWNED BY public.subjects.id;
+
+
+--
+-- TOC entry 250 (class 1259 OID 16726)
+-- Name: subscription_plans; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.subscription_plans (
+    id bigint NOT NULL,
+    code character varying(50) NOT NULL,
+    name character varying(100) NOT NULL,
+    description text,
+    billing_period_days integer DEFAULT 30 NOT NULL,
+    price_cents bigint NOT NULL,
+    currency character varying(10) DEFAULT 'USD'::character varying NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    features jsonb,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.subscription_plans OWNER TO olympiad_user;
+
+--
+-- TOC entry 249 (class 1259 OID 16725)
+-- Name: subscription_plans_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.subscription_plans_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.subscription_plans_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4212 (class 0 OID 0)
+-- Dependencies: 249
+-- Name: subscription_plans_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.subscription_plans_id_seq OWNED BY public.subscription_plans.id;
+
+
+--
+-- TOC entry 252 (class 1259 OID 16741)
+-- Name: subscriptions; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.subscriptions (
+    id bigint NOT NULL,
+    user_id bigint NOT NULL,
+    plan_id bigint NOT NULL,
+    status character varying(30) DEFAULT 'ACTIVE'::character varying NOT NULL,
+    starts_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    auto_renew boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT subscriptions_status_check CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'EXPIRED'::character varying, 'CANCELLED'::character varying, 'PAST_DUE'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.subscriptions OWNER TO olympiad_user;
+
+--
+-- TOC entry 251 (class 1259 OID 16740)
+-- Name: subscriptions_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.subscriptions_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.subscriptions_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4213 (class 0 OID 0)
+-- Dependencies: 251
+-- Name: subscriptions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.subscriptions_id_seq OWNED BY public.subscriptions.id;
+
+
+--
+-- TOC entry 241 (class 1259 OID 16605)
+-- Name: topics; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.topics (
+    id bigint NOT NULL,
+    subject_id bigint NOT NULL,
+    parent_topic_id bigint,
+    name character varying(150) NOT NULL,
+    code character varying(50) NOT NULL,
+    description text,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.topics OWNER TO olympiad_user;
+
+--
+-- TOC entry 240 (class 1259 OID 16604)
+-- Name: topics_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.topics_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.topics_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4214 (class 0 OID 0)
+-- Dependencies: 240
+-- Name: topics_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.topics_id_seq OWNED BY public.topics.id;
+
+
+--
+-- TOC entry 227 (class 1259 OID 16504)
+-- Name: user_roles; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.user_roles (
+    user_id bigint NOT NULL,
+    role_id bigint NOT NULL
+);
+
+
+ALTER TABLE public.user_roles OWNER TO olympiad_user;
+
+--
+-- TOC entry 226 (class 1259 OID 16484)
+-- Name: users; Type: TABLE; Schema: public; Owner: olympiad_user
+--
+
+CREATE TABLE public.users (
+    id bigint NOT NULL,
+    email character varying(255) NOT NULL,
+    password_hash character varying(255) NOT NULL,
+    first_name character varying(100) NOT NULL,
+    last_name character varying(100) NOT NULL,
+    phone_number character varying(30),
+    status character varying(30) DEFAULT 'ACTIVE'::character varying NOT NULL,
+    email_verified boolean DEFAULT false NOT NULL,
+    time_zone character varying(50) DEFAULT 'UTC'::character varying NOT NULL,
+    failed_login_attempts integer DEFAULT 0 NOT NULL,
+    locked_until timestamp with time zone,
+    version bigint DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT users_status_check CHECK (((status)::text = ANY ((ARRAY['INVITED'::character varying, 'ACTIVE'::character varying, 'SUSPENDED'::character varying, 'DEACTIVATED'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.users OWNER TO olympiad_user;
+
+--
+-- TOC entry 225 (class 1259 OID 16483)
+-- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: olympiad_user
+--
+
+CREATE SEQUENCE public.users_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE public.users_id_seq OWNER TO olympiad_user;
+
+--
+-- TOC entry 4215 (class 0 OID 0)
+-- Dependencies: 225
+-- Name: users_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: olympiad_user
+--
+
+ALTER SEQUENCE public.users_id_seq OWNED BY public.users.id;
+
+
+--
+-- TOC entry 3627 (class 2604 OID 16872)
+-- Name: attendance_records id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.attendance_records ALTER COLUMN id SET DEFAULT nextval('public.attendance_records_id_seq'::regclass);
+
+
+--
+-- TOC entry 3571 (class 2604 OID 16555)
+-- Name: audit_logs id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.audit_logs ALTER COLUMN id SET DEFAULT nextval('public.audit_logs_id_seq'::regclass);
+
+
+--
+-- TOC entry 3620 (class 2604 OID 16841)
+-- Name: class_sessions id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.class_sessions ALTER COLUMN id SET DEFAULT nextval('public.class_sessions_id_seq'::regclass);
+
+
+--
+-- TOC entry 3678 (class 2604 OID 17176)
+-- Name: content_documents id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_documents ALTER COLUMN id SET DEFAULT nextval('public.content_documents_id_seq'::regclass);
+
+
+--
+-- TOC entry 3685 (class 2604 OID 17240)
+-- Name: content_review_assignments id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_review_assignments ALTER COLUMN id SET DEFAULT nextval('public.content_review_assignments_id_seq'::regclass);
+
+
+--
+-- TOC entry 3688 (class 2604 OID 17265)
+-- Name: content_review_comments id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_review_comments ALTER COLUMN id SET DEFAULT nextval('public.content_review_comments_id_seq'::regclass);
+
+
+--
+-- TOC entry 3691 (class 2604 OID 17286)
+-- Name: content_review_decisions id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_review_decisions ALTER COLUMN id SET DEFAULT nextval('public.content_review_decisions_id_seq'::regclass);
+
+
+--
+-- TOC entry 3683 (class 2604 OID 17218)
+-- Name: content_versions id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_versions ALTER COLUMN id SET DEFAULT nextval('public.content_versions_id_seq'::regclass);
+
+
+--
+-- TOC entry 3591 (class 2604 OID 16675)
+-- Name: course_modules id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.course_modules ALTER COLUMN id SET DEFAULT nextval('public.course_modules_id_seq'::regclass);
+
+
+--
+-- TOC entry 3594 (class 2604 OID 16707)
+-- Name: course_resources id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.course_resources ALTER COLUMN id SET DEFAULT nextval('public.course_resources_id_seq'::regclass);
+
+
+--
+-- TOC entry 3582 (class 2604 OID 16631)
+-- Name: courses id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.courses ALTER COLUMN id SET DEFAULT nextval('public.courses_id_seq'::regclass);
+
+
+--
+-- TOC entry 3569 (class 2604 OID 16539)
+-- Name: email_verification_tokens id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.email_verification_tokens ALTER COLUMN id SET DEFAULT nextval('public.email_verification_tokens_id_seq'::regclass);
+
+
+--
+-- TOC entry 3607 (class 2604 OID 16767)
+-- Name: enrollments id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.enrollments ALTER COLUMN id SET DEFAULT nextval('public.enrollments_id_seq'::regclass);
+
+
+--
+-- TOC entry 3575 (class 2604 OID 16585)
+-- Name: grades id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.grades ALTER COLUMN id SET DEFAULT nextval('public.grades_id_seq'::regclass);
+
+
+--
+-- TOC entry 3693 (class 2604 OID 17307)
+-- Name: notifications id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.notifications ALTER COLUMN id SET DEFAULT nextval('public.notifications_id_seq'::regclass);
+
+
+--
+-- TOC entry 3577 (class 2604 OID 16595)
+-- Name: olympiad_programs id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.olympiad_programs ALTER COLUMN id SET DEFAULT nextval('public.olympiad_programs_id_seq'::regclass);
+
+
+--
+-- TOC entry 3567 (class 2604 OID 16523)
+-- Name: password_reset_tokens id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.password_reset_tokens ALTER COLUMN id SET DEFAULT nextval('public.password_reset_tokens_id_seq'::regclass);
+
+
+--
+-- TOC entry 3617 (class 2604 OID 16828)
+-- Name: payment_webhook_events id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.payment_webhook_events ALTER COLUMN id SET DEFAULT nextval('public.payment_webhook_events_id_seq'::regclass);
+
+
+--
+-- TOC entry 3610 (class 2604 OID 16791)
+-- Name: payments id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.payments ALTER COLUMN id SET DEFAULT nextval('public.payments_id_seq'::regclass);
+
+
+--
+-- TOC entry 3553 (class 2604 OID 16450)
+-- Name: permissions id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.permissions ALTER COLUMN id SET DEFAULT nextval('public.permissions_id_seq'::regclass);
+
+
+--
+-- TOC entry 3644 (class 2604 OID 17008)
+-- Name: question_import_jobs id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_import_jobs ALTER COLUMN id SET DEFAULT nextval('public.question_import_jobs_id_seq'::regclass);
+
+
+--
+-- TOC entry 3653 (class 2604 OID 17030)
+-- Name: question_import_rows id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_import_rows ALTER COLUMN id SET DEFAULT nextval('public.question_import_rows_id_seq'::regclass);
+
+
+--
+-- TOC entry 3640 (class 2604 OID 16964)
+-- Name: question_options id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_options ALTER COLUMN id SET DEFAULT nextval('public.question_options_id_seq'::regclass);
+
+
+--
+-- TOC entry 3642 (class 2604 OID 16981)
+-- Name: question_review_decisions id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_review_decisions ALTER COLUMN id SET DEFAULT nextval('public.question_review_decisions_id_seq'::regclass);
+
+
+--
+-- TOC entry 3636 (class 2604 OID 16940)
+-- Name: question_versions id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_versions ALTER COLUMN id SET DEFAULT nextval('public.question_versions_id_seq'::regclass);
+
+
+--
+-- TOC entry 3631 (class 2604 OID 16895)
+-- Name: questions id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.questions ALTER COLUMN id SET DEFAULT nextval('public.questions_id_seq'::regclass);
+
+
+--
+-- TOC entry 3675 (class 2604 OID 17150)
+-- Name: quiz_answers id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_answers ALTER COLUMN id SET DEFAULT nextval('public.quiz_answers_id_seq'::regclass);
+
+
+--
+-- TOC entry 3666 (class 2604 OID 17077)
+-- Name: quiz_questions id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_questions ALTER COLUMN id SET DEFAULT nextval('public.quiz_questions_id_seq'::regclass);
+
+
+--
+-- TOC entry 3667 (class 2604 OID 17096)
+-- Name: quiz_runs id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_runs ALTER COLUMN id SET DEFAULT nextval('public.quiz_runs_id_seq'::regclass);
+
+
+--
+-- TOC entry 3670 (class 2604 OID 17121)
+-- Name: quiz_submissions id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_submissions ALTER COLUMN id SET DEFAULT nextval('public.quiz_submissions_id_seq'::regclass);
+
+
+--
+-- TOC entry 3655 (class 2604 OID 17047)
+-- Name: quizzes id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quizzes ALTER COLUMN id SET DEFAULT nextval('public.quizzes_id_seq'::regclass);
+
+
+--
+-- TOC entry 3555 (class 2604 OID 16460)
+-- Name: roles id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.roles ALTER COLUMN id SET DEFAULT nextval('public.roles_id_seq'::regclass);
+
+
+--
+-- TOC entry 3573 (class 2604 OID 16573)
+-- Name: subjects id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.subjects ALTER COLUMN id SET DEFAULT nextval('public.subjects_id_seq'::regclass);
+
+
+--
+-- TOC entry 3597 (class 2604 OID 16729)
+-- Name: subscription_plans id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.subscription_plans ALTER COLUMN id SET DEFAULT nextval('public.subscription_plans_id_seq'::regclass);
+
+
+--
+-- TOC entry 3602 (class 2604 OID 16744)
+-- Name: subscriptions id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.subscriptions ALTER COLUMN id SET DEFAULT nextval('public.subscriptions_id_seq'::regclass);
+
+
+--
+-- TOC entry 3580 (class 2604 OID 16608)
+-- Name: topics id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.topics ALTER COLUMN id SET DEFAULT nextval('public.topics_id_seq'::regclass);
+
+
+--
+-- TOC entry 3559 (class 2604 OID 16487)
+-- Name: users id; Type: DEFAULT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_id_seq'::regclass);
+
+
+--
+-- TOC entry 4137 (class 0 OID 16869)
+-- Dependencies: 262
+-- Data for Name: attendance_records; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.attendance_records (id, session_id, student_id, joined_at, left_at, total_duration_minutes, status, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4108 (class 0 OID 16552)
+-- Dependencies: 233
+-- Data for Name: audit_logs; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.audit_logs (id, user_id, actor_email, action, entity_type, entity_id, details, ip_address, user_agent, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4135 (class 0 OID 16838)
+-- Dependencies: 260
+-- Data for Name: class_sessions; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.class_sessions (id, course_id, instructor_id, title, description, start_time, end_time, time_zone, status, provider_room_id, recording_url, recording_status, version, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4161 (class 0 OID 17173)
+-- Dependencies: 286
+-- Data for Name: content_documents; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.content_documents (id, title, content_type, subject_id, grade_id, olympiad_program_id, topic_id, language, description, author_id, status, published_version_id, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4165 (class 0 OID 17237)
+-- Dependencies: 290
+-- Data for Name: content_review_assignments; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.content_review_assignments (id, document_version_id, reviewer_id, assigned_by, status, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4167 (class 0 OID 17262)
+-- Dependencies: 292
+-- Data for Name: content_review_comments; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.content_review_comments (id, document_version_id, author_id, page_number, is_internal_only, comment_text, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4169 (class 0 OID 17283)
+-- Dependencies: 294
+-- Data for Name: content_review_decisions; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.content_review_decisions (id, document_version_id, reviewer_id, decision, checklist_results, feedback_notes, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4163 (class 0 OID 17215)
+-- Dependencies: 288
+-- Data for Name: content_versions; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.content_versions (id, document_id, version_number, file_storage_key, file_name, file_size_bytes, page_count, sha256_checksum, source_attribution, license, uploaded_by, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4121 (class 0 OID 16687)
+-- Dependencies: 246
+-- Data for Name: course_instructors; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.course_instructors (course_id, instructor_id, role_in_course) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4120 (class 0 OID 16672)
+-- Dependencies: 245
+-- Data for Name: course_modules; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.course_modules (id, course_id, title, description, sequence_order, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4123 (class 0 OID 16704)
+-- Dependencies: 248
+-- Data for Name: course_resources; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.course_resources (id, course_id, module_id, title, resource_type, resource_url, file_size_bytes, is_downloadable, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4118 (class 0 OID 16628)
+-- Dependencies: 243
+-- Data for Name: courses; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.courses (id, slug, title, description, subject_id, grade_id, olympiad_program_id, primary_instructor_id, duration_weeks, capacity, price_cents, currency, status, learning_objectives, prerequisites, version, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4106 (class 0 OID 16536)
+-- Dependencies: 231
+-- Data for Name: email_verification_tokens; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.email_verification_tokens (id, token_hash, user_id, expires_at, used_at, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4129 (class 0 OID 16764)
+-- Dependencies: 254
+-- Data for Name: enrollments; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.enrollments (id, user_id, course_id, status, enrolled_at, expires_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4094 (class 0 OID 16437)
+-- Dependencies: 219
+-- Data for Name: flyway_schema_history; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success) FROM stdin;
+1	1	init schema	SQL	V1__init_schema.sql	1516673762	olympiad_user	2026-10-18 16:16:06.379485	411	t
+\.
+
+
+--
+-- TOC entry 4112 (class 0 OID 16582)
+-- Dependencies: 237
+-- Data for Name: grades; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.grades (id, code, display_name, level_order, created_at) FROM stdin;
+1	GRADE_5_6	Primary / Middle (Grades 5-6)	1	2026-10-18 16:16:06.507729+00
+2	GRADE_7_8	Junior (Grades 7-8)	2	2026-10-18 16:16:06.507729+00
+3	GRADE_9_10	Intermediate (Grades 9-10)	3	2026-10-18 16:16:06.507729+00
+4	GRADE_11_12	Senior (Grades 11-12)	4	2026-10-18 16:16:06.507729+00
+\.
+
+
+--
+-- TOC entry 4171 (class 0 OID 17304)
+-- Dependencies: 296
+-- Data for Name: notifications; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.notifications (id, user_id, title, content, type, is_read, link_url, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4114 (class 0 OID 16592)
+-- Dependencies: 239
+-- Data for Name: olympiad_programs; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.olympiad_programs (id, code, name, organizer, country_scope, description, created_at) FROM stdin;
+1	IOQM_INMO	IOQM & INMO	MTA / HBCSE (India)	NATIONAL	Indian Olympiad Qualifier in Mathematics leading to INMO and IMO training camp	2026-10-18 16:16:06.507729+00
+2	SOF_IMO	SOF International Mathematics Olympiad	Science Olympiad Foundation	INTERNATIONAL	School level competitive math olympiad with Level 1 and Level 2 stages	2026-10-18 16:16:06.507729+00
+3	KANGAROO	Mathematical Kangaroo	Association Kangourou sans Frontières	INTERNATIONAL	Largest international mathematical competition across 70+ countries	2026-10-18 16:16:06.507729+00
+4	NMTC	National Mathematics Talent Contest	AMTI	NATIONAL	Premier Indian talent search across Primary, Sub-Junior, Junior and Inter levels	2026-10-18 16:16:06.507729+00
+5	SASMO	Singapore and Asian Schools Math Olympiad	SIMCC	INTERNATIONAL	One of the largest math competitions in Asia targeting deep problem-solving skills	2026-10-18 16:16:06.507729+00
+6	CBSE_MATH	CBSE Advanced Mathematics	CBSE	NATIONAL	Rigorous foundation aligned to CBSE board advanced curriculum	2026-10-18 16:16:06.507729+00
+7	SCIENCE_OLYMPIAD	National & International Science Olympiad	Various / HBCSE	INTERNATIONAL	NSEJS, IJSO and National Science Olympiad training	2026-10-18 16:16:06.507729+00
+\.
+
+
+--
+-- TOC entry 4104 (class 0 OID 16520)
+-- Dependencies: 229
+-- Data for Name: password_reset_tokens; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.password_reset_tokens (id, token_hash, user_id, expires_at, used_at, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4133 (class 0 OID 16825)
+-- Dependencies: 258
+-- Data for Name: payment_webhook_events; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.payment_webhook_events (id, provider, provider_event_id, event_type, payload, processed, processed_at, error_message, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4131 (class 0 OID 16788)
+-- Dependencies: 256
+-- Data for Name: payments; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.payments (id, transaction_reference, user_id, course_id, subscription_id, amount_cents, currency, provider, provider_payment_id, status, idempotency_key, failure_reason, version, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4096 (class 0 OID 16447)
+-- Dependencies: 221
+-- Data for Name: permissions; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.permissions (id, name, category, description, created_at) FROM stdin;
+1	USER_READ	USER	View user profiles	2026-10-18 16:16:06.507729+00
+2	USER_WRITE	USER	Create and modify users	2026-10-18 16:16:06.507729+00
+3	ROLE_MANAGE	ADMIN	Manage roles and assign permissions	2026-10-18 16:16:06.507729+00
+4	COURSE_READ	COURSE	Browse and view courses	2026-10-18 16:16:06.507729+00
+5	COURSE_WRITE	COURSE	Create and modify courses	2026-10-18 16:16:06.507729+00
+6	COURSE_PUBLISH	COURSE	Publish or archive courses	2026-10-18 16:16:06.507729+00
+7	SESSION_SCHEDULE	SCHEDULING	Schedule and manage class sessions	2026-10-18 16:16:06.507729+00
+8	SESSION_JOIN_HOST	CLASSROOM	Join session as host/instructor	2026-10-18 16:16:06.507729+00
+9	SESSION_JOIN_STUDENT	CLASSROOM	Join session as student	2026-10-18 16:16:06.507729+00
+10	QUIZ_CREATE	QUIZ	Create and edit quizzes	2026-10-18 16:16:06.507729+00
+11	QUIZ_PUSH	QUIZ	Launch a live quiz for students	2026-10-18 16:16:06.507729+00
+12	QUIZ_SUBMIT	QUIZ	Submit quiz answers	2026-10-18 16:16:06.507729+00
+13	QUESTION_READ	QUESTION_BANK	View questions in the bank	2026-10-18 16:16:06.507729+00
+14	QUESTION_WRITE	QUESTION_BANK	Create and edit questions	2026-10-18 16:16:06.507729+00
+15	QUESTION_IMPORT	QUESTION_BANK	Import questions via CSV/XLSX	2026-10-18 16:16:06.507729+00
+16	QUESTION_REVIEW	QUESTION_BANK	Approve or reject questions	2026-10-18 16:16:06.507729+00
+17	CONTENT_UPLOAD	CONTENT	Upload PDF and study materials	2026-10-18 16:16:06.507729+00
+18	CONTENT_REVIEW	CONTENT	Review and approve educational content	2026-10-18 16:16:06.507729+00
+19	CONTENT_PUBLISH	CONTENT	Publish approved educational content	2026-10-18 16:16:06.507729+00
+20	PAYMENT_VIEW	PAYMENT	View payment records and reports	2026-10-18 16:16:06.507729+00
+21	AUDIT_VIEW	ADMIN	View security audit logs	2026-10-18 16:16:06.507729+00
+\.
+
+
+--
+-- TOC entry 4147 (class 0 OID 17005)
+-- Dependencies: 272
+-- Data for Name: question_import_jobs; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.question_import_jobs (id, file_name, file_format, uploaded_by, is_dry_run, status, total_rows, created_count, updated_count, skipped_count, error_count, created_at, finished_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4149 (class 0 OID 17027)
+-- Dependencies: 274
+-- Data for Name: question_import_rows; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.question_import_rows (id, job_id, row_number, external_id, status, raw_data, error_message, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4143 (class 0 OID 16961)
+-- Dependencies: 268
+-- Data for Name: question_options; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.question_options (id, question_version_id, option_order, option_text, is_correct, explanation) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4145 (class 0 OID 16978)
+-- Dependencies: 270
+-- Data for Name: question_review_decisions; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.question_review_decisions (id, question_id, question_version_id, reviewer_id, decision, comments, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4141 (class 0 OID 16937)
+-- Dependencies: 266
+-- Data for Name: question_versions; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.question_versions (id, question_id, version_number, prompt, explanation, points, language, image_url, source_attribution, license, created_by, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4139 (class 0 OID 16892)
+-- Dependencies: 264
+-- Data for Name: questions; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.questions (id, uuid, subject_id, grade_id, olympiad_program_id, topic_id, question_type, difficulty, status, active_version_id, author_id, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4159 (class 0 OID 17147)
+-- Dependencies: 284
+-- Data for Name: quiz_answers; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.quiz_answers (id, submission_id, question_id, selected_option_id, is_correct, awarded_points, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4153 (class 0 OID 17074)
+-- Dependencies: 278
+-- Data for Name: quiz_questions; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.quiz_questions (id, quiz_id, question_id, sequence_order, custom_points) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4155 (class 0 OID 17093)
+-- Dependencies: 280
+-- Data for Name: quiz_runs; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.quiz_runs (id, quiz_id, session_id, pushed_by, status, started_at, closed_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4157 (class 0 OID 17118)
+-- Dependencies: 282
+-- Data for Name: quiz_submissions; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.quiz_submissions (id, quiz_id, quiz_run_id, student_id, attempt_number, score, total_possible_score, passed, started_at, submitted_at, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4151 (class 0 OID 17044)
+-- Dependencies: 276
+-- Data for Name: quizzes; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.quizzes (id, course_id, created_by, title, description, duration_minutes, max_attempts, shuffle_questions, shuffle_options, reveal_answers_immediately, points_to_pass, status, version, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4099 (class 0 OID 16468)
+-- Dependencies: 224
+-- Data for Name: role_permissions; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.role_permissions (role_id, permission_id) FROM stdin;
+3	1
+3	2
+3	3
+3	4
+3	5
+3	6
+3	7
+3	8
+3	9
+3	10
+3	11
+3	12
+3	13
+3	14
+3	15
+3	16
+3	17
+3	18
+3	19
+3	20
+3	21
+1	4
+1	9
+1	12
+2	4
+2	7
+2	8
+2	10
+2	11
+2	17
+4	13
+4	14
+4	15
+5	13
+5	16
+6	18
+6	19
+\.
+
+
+--
+-- TOC entry 4098 (class 0 OID 16457)
+-- Dependencies: 223
+-- Data for Name: roles; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.roles (id, name, display_name, description, is_system_role, created_at, updated_at) FROM stdin;
+1	ROLE_STUDENT	Student	Learner enrolled in Olympiad courses	t	2026-10-18 16:16:06.507729+00	2026-10-18 16:16:06.507729+00
+2	ROLE_TEACHER	Teacher	Instructor conducting classes and quizzes	t	2026-10-18 16:16:06.507729+00	2026-10-18 16:16:06.507729+00
+3	ROLE_ADMINISTRATOR	Administrator	Full system management access	t	2026-10-18 16:16:06.507729+00	2026-10-18 16:16:06.507729+00
+4	ROLE_QUESTION_BANK_MANAGER	Question Bank Manager	Manages and imports competition question bank	t	2026-10-18 16:16:06.507729+00	2026-10-18 16:16:06.507729+00
+5	ROLE_QUESTION_REVIEWER	Question Reviewer	Academically reviews and approves questions	t	2026-10-18 16:16:06.507729+00	2026-10-18 16:16:06.507729+00
+6	ROLE_CONTENT_REVIEWER	Content Reviewer	Reviews and approves PDF documents and notes	t	2026-10-18 16:16:06.507729+00	2026-10-18 16:16:06.507729+00
+\.
+
+
+--
+-- TOC entry 4110 (class 0 OID 16570)
+-- Dependencies: 235
+-- Data for Name: subjects; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.subjects (id, code, name, description, created_at) FROM stdin;
+1	MATH	Mathematics	Pure and Olympiad Mathematics	2026-10-18 16:16:06.507729+00
+2	PHYSICS	Physics	Theoretical and Experimental Physics Olympiad	2026-10-18 16:16:06.507729+00
+3	CHEMISTRY	Chemistry	Junior and Senior Science/Chemistry Olympiads	2026-10-18 16:16:06.507729+00
+4	ASTRONOMY	Astronomy & Astrophysics	IOAA and National Astronomy Olympiads	2026-10-18 16:16:06.507729+00
+\.
+
+
+--
+-- TOC entry 4125 (class 0 OID 16726)
+-- Dependencies: 250
+-- Data for Name: subscription_plans; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.subscription_plans (id, code, name, description, billing_period_days, price_cents, currency, is_active, features, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4127 (class 0 OID 16741)
+-- Dependencies: 252
+-- Data for Name: subscriptions; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.subscriptions (id, user_id, plan_id, status, starts_at, expires_at, auto_renew, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4116 (class 0 OID 16605)
+-- Dependencies: 241
+-- Data for Name: topics; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.topics (id, subject_id, parent_topic_id, name, code, description, created_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4102 (class 0 OID 16504)
+-- Dependencies: 227
+-- Data for Name: user_roles; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.user_roles (user_id, role_id) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4101 (class 0 OID 16484)
+-- Dependencies: 226
+-- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: olympiad_user
+--
+
+COPY public.users (id, email, password_hash, first_name, last_name, phone_number, status, email_verified, time_zone, failed_login_attempts, locked_until, version, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 4216 (class 0 OID 0)
+-- Dependencies: 261
+-- Name: attendance_records_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.attendance_records_id_seq', 1, false);
+
+
+--
+-- TOC entry 4217 (class 0 OID 0)
+-- Dependencies: 232
+-- Name: audit_logs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.audit_logs_id_seq', 1, false);
+
+
+--
+-- TOC entry 4218 (class 0 OID 0)
+-- Dependencies: 259
+-- Name: class_sessions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.class_sessions_id_seq', 1, false);
+
+
+--
+-- TOC entry 4219 (class 0 OID 0)
+-- Dependencies: 285
+-- Name: content_documents_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.content_documents_id_seq', 1, false);
+
+
+--
+-- TOC entry 4220 (class 0 OID 0)
+-- Dependencies: 289
+-- Name: content_review_assignments_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.content_review_assignments_id_seq', 1, false);
+
+
+--
+-- TOC entry 4221 (class 0 OID 0)
+-- Dependencies: 291
+-- Name: content_review_comments_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.content_review_comments_id_seq', 1, false);
+
+
+--
+-- TOC entry 4222 (class 0 OID 0)
+-- Dependencies: 293
+-- Name: content_review_decisions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.content_review_decisions_id_seq', 1, false);
+
+
+--
+-- TOC entry 4223 (class 0 OID 0)
+-- Dependencies: 287
+-- Name: content_versions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.content_versions_id_seq', 1, false);
+
+
+--
+-- TOC entry 4224 (class 0 OID 0)
+-- Dependencies: 244
+-- Name: course_modules_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.course_modules_id_seq', 1, false);
+
+
+--
+-- TOC entry 4225 (class 0 OID 0)
+-- Dependencies: 247
+-- Name: course_resources_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.course_resources_id_seq', 1, false);
+
+
+--
+-- TOC entry 4226 (class 0 OID 0)
+-- Dependencies: 242
+-- Name: courses_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.courses_id_seq', 1, false);
+
+
+--
+-- TOC entry 4227 (class 0 OID 0)
+-- Dependencies: 230
+-- Name: email_verification_tokens_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.email_verification_tokens_id_seq', 1, false);
+
+
+--
+-- TOC entry 4228 (class 0 OID 0)
+-- Dependencies: 253
+-- Name: enrollments_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.enrollments_id_seq', 1, false);
+
+
+--
+-- TOC entry 4229 (class 0 OID 0)
+-- Dependencies: 236
+-- Name: grades_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.grades_id_seq', 4, true);
+
+
+--
+-- TOC entry 4230 (class 0 OID 0)
+-- Dependencies: 295
+-- Name: notifications_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.notifications_id_seq', 1, false);
+
+
+--
+-- TOC entry 4231 (class 0 OID 0)
+-- Dependencies: 238
+-- Name: olympiad_programs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.olympiad_programs_id_seq', 7, true);
+
+
+--
+-- TOC entry 4232 (class 0 OID 0)
+-- Dependencies: 228
+-- Name: password_reset_tokens_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.password_reset_tokens_id_seq', 1, false);
+
+
+--
+-- TOC entry 4233 (class 0 OID 0)
+-- Dependencies: 257
+-- Name: payment_webhook_events_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.payment_webhook_events_id_seq', 1, false);
+
+
+--
+-- TOC entry 4234 (class 0 OID 0)
+-- Dependencies: 255
+-- Name: payments_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.payments_id_seq', 1, false);
+
+
+--
+-- TOC entry 4235 (class 0 OID 0)
+-- Dependencies: 220
+-- Name: permissions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.permissions_id_seq', 21, true);
+
+
+--
+-- TOC entry 4236 (class 0 OID 0)
+-- Dependencies: 271
+-- Name: question_import_jobs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.question_import_jobs_id_seq', 1, false);
+
+
+--
+-- TOC entry 4237 (class 0 OID 0)
+-- Dependencies: 273
+-- Name: question_import_rows_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.question_import_rows_id_seq', 1, false);
+
+
+--
+-- TOC entry 4238 (class 0 OID 0)
+-- Dependencies: 267
+-- Name: question_options_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.question_options_id_seq', 1, false);
+
+
+--
+-- TOC entry 4239 (class 0 OID 0)
+-- Dependencies: 269
+-- Name: question_review_decisions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.question_review_decisions_id_seq', 1, false);
+
+
+--
+-- TOC entry 4240 (class 0 OID 0)
+-- Dependencies: 265
+-- Name: question_versions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.question_versions_id_seq', 1, false);
+
+
+--
+-- TOC entry 4241 (class 0 OID 0)
+-- Dependencies: 263
+-- Name: questions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.questions_id_seq', 1, false);
+
+
+--
+-- TOC entry 4242 (class 0 OID 0)
+-- Dependencies: 283
+-- Name: quiz_answers_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.quiz_answers_id_seq', 1, false);
+
+
+--
+-- TOC entry 4243 (class 0 OID 0)
+-- Dependencies: 277
+-- Name: quiz_questions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.quiz_questions_id_seq', 1, false);
+
+
+--
+-- TOC entry 4244 (class 0 OID 0)
+-- Dependencies: 279
+-- Name: quiz_runs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.quiz_runs_id_seq', 1, false);
+
+
+--
+-- TOC entry 4245 (class 0 OID 0)
+-- Dependencies: 281
+-- Name: quiz_submissions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.quiz_submissions_id_seq', 1, false);
+
+
+--
+-- TOC entry 4246 (class 0 OID 0)
+-- Dependencies: 275
+-- Name: quizzes_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.quizzes_id_seq', 1, false);
+
+
+--
+-- TOC entry 4247 (class 0 OID 0)
+-- Dependencies: 222
+-- Name: roles_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.roles_id_seq', 6, true);
+
+
+--
+-- TOC entry 4248 (class 0 OID 0)
+-- Dependencies: 234
+-- Name: subjects_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.subjects_id_seq', 4, true);
+
+
+--
+-- TOC entry 4249 (class 0 OID 0)
+-- Dependencies: 249
+-- Name: subscription_plans_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.subscription_plans_id_seq', 1, false);
+
+
+--
+-- TOC entry 4250 (class 0 OID 0)
+-- Dependencies: 251
+-- Name: subscriptions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.subscriptions_id_seq', 1, false);
+
+
+--
+-- TOC entry 4251 (class 0 OID 0)
+-- Dependencies: 240
+-- Name: topics_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.topics_id_seq', 1, false);
+
+
+--
+-- TOC entry 4252 (class 0 OID 0)
+-- Dependencies: 225
+-- Name: users_id_seq; Type: SEQUENCE SET; Schema: public; Owner: olympiad_user
+--
+
+SELECT pg_catalog.setval('public.users_id_seq', 1, false);
+
+
+--
+-- TOC entry 3818 (class 2606 OID 16878)
+-- Name: attendance_records attendance_records_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.attendance_records
+    ADD CONSTRAINT attendance_records_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3750 (class 2606 OID 16560)
+-- Name: audit_logs audit_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.audit_logs
+    ADD CONSTRAINT audit_logs_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3812 (class 2606 OID 16853)
+-- Name: class_sessions class_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.class_sessions
+    ADD CONSTRAINT class_sessions_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3863 (class 2606 OID 17186)
+-- Name: content_documents content_documents_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_documents
+    ADD CONSTRAINT content_documents_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3871 (class 2606 OID 17245)
+-- Name: content_review_assignments content_review_assignments_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_review_assignments
+    ADD CONSTRAINT content_review_assignments_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3873 (class 2606 OID 17271)
+-- Name: content_review_comments content_review_comments_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_review_comments
+    ADD CONSTRAINT content_review_comments_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3875 (class 2606 OID 17292)
+-- Name: content_review_decisions content_review_decisions_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_review_decisions
+    ADD CONSTRAINT content_review_decisions_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3867 (class 2606 OID 17223)
+-- Name: content_versions content_versions_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_versions
+    ADD CONSTRAINT content_versions_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3783 (class 2606 OID 16692)
+-- Name: course_instructors course_instructors_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.course_instructors
+    ADD CONSTRAINT course_instructors_pkey PRIMARY KEY (course_id, instructor_id);
+
+
+--
+-- TOC entry 3780 (class 2606 OID 16680)
+-- Name: course_modules course_modules_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.course_modules
+    ADD CONSTRAINT course_modules_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3785 (class 2606 OID 16714)
+-- Name: course_resources course_resources_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.course_resources
+    ADD CONSTRAINT course_resources_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3772 (class 2606 OID 16644)
+-- Name: courses courses_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.courses
+    ADD CONSTRAINT courses_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3774 (class 2606 OID 16646)
+-- Name: courses courses_slug_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.courses
+    ADD CONSTRAINT courses_slug_key UNIQUE (slug);
+
+
+--
+-- TOC entry 3745 (class 2606 OID 16542)
+-- Name: email_verification_tokens email_verification_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.email_verification_tokens
+    ADD CONSTRAINT email_verification_tokens_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3747 (class 2606 OID 16544)
+-- Name: email_verification_tokens email_verification_tokens_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.email_verification_tokens
+    ADD CONSTRAINT email_verification_tokens_token_hash_key UNIQUE (token_hash);
+
+
+--
+-- TOC entry 3794 (class 2606 OID 16772)
+-- Name: enrollments enrollments_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.enrollments
+    ADD CONSTRAINT enrollments_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3719 (class 2606 OID 16444)
+-- Name: flyway_schema_history flyway_schema_history_pk; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.flyway_schema_history
+    ADD CONSTRAINT flyway_schema_history_pk PRIMARY KEY (installed_rank);
+
+
+--
+-- TOC entry 3759 (class 2606 OID 16590)
+-- Name: grades grades_code_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.grades
+    ADD CONSTRAINT grades_code_key UNIQUE (code);
+
+
+--
+-- TOC entry 3761 (class 2606 OID 16588)
+-- Name: grades grades_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.grades
+    ADD CONSTRAINT grades_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3878 (class 2606 OID 17313)
+-- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3763 (class 2606 OID 16603)
+-- Name: olympiad_programs olympiad_programs_code_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.olympiad_programs
+    ADD CONSTRAINT olympiad_programs_code_key UNIQUE (code);
+
+
+--
+-- TOC entry 3765 (class 2606 OID 16601)
+-- Name: olympiad_programs olympiad_programs_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.olympiad_programs
+    ADD CONSTRAINT olympiad_programs_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3741 (class 2606 OID 16526)
+-- Name: password_reset_tokens password_reset_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3743 (class 2606 OID 16528)
+-- Name: password_reset_tokens password_reset_tokens_token_hash_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_token_hash_key UNIQUE (token_hash);
+
+
+--
+-- TOC entry 3808 (class 2606 OID 16834)
+-- Name: payment_webhook_events payment_webhook_events_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.payment_webhook_events
+    ADD CONSTRAINT payment_webhook_events_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3810 (class 2606 OID 16836)
+-- Name: payment_webhook_events payment_webhook_events_provider_event_id_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.payment_webhook_events
+    ADD CONSTRAINT payment_webhook_events_provider_event_id_key UNIQUE (provider_event_id);
+
+
+--
+-- TOC entry 3802 (class 2606 OID 16806)
+-- Name: payments payments_idempotency_key_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_idempotency_key_key UNIQUE (idempotency_key);
+
+
+--
+-- TOC entry 3804 (class 2606 OID 16802)
+-- Name: payments payments_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3806 (class 2606 OID 16804)
+-- Name: payments payments_transaction_reference_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_transaction_reference_key UNIQUE (transaction_reference);
+
+
+--
+-- TOC entry 3722 (class 2606 OID 16455)
+-- Name: permissions permissions_name_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.permissions
+    ADD CONSTRAINT permissions_name_key UNIQUE (name);
+
+
+--
+-- TOC entry 3724 (class 2606 OID 16453)
+-- Name: permissions permissions_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.permissions
+    ADD CONSTRAINT permissions_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3841 (class 2606 OID 17020)
+-- Name: question_import_jobs question_import_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_import_jobs
+    ADD CONSTRAINT question_import_jobs_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3844 (class 2606 OID 17036)
+-- Name: question_import_rows question_import_rows_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_import_rows
+    ADD CONSTRAINT question_import_rows_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3834 (class 2606 OID 16969)
+-- Name: question_options question_options_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_options
+    ADD CONSTRAINT question_options_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3839 (class 2606 OID 16987)
+-- Name: question_review_decisions question_review_decisions_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_review_decisions
+    ADD CONSTRAINT question_review_decisions_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3830 (class 2606 OID 16947)
+-- Name: question_versions question_versions_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_versions
+    ADD CONSTRAINT question_versions_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3826 (class 2606 OID 16904)
+-- Name: questions questions_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.questions
+    ADD CONSTRAINT questions_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3828 (class 2606 OID 16906)
+-- Name: questions questions_uuid_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.questions
+    ADD CONSTRAINT questions_uuid_key UNIQUE (uuid);
+
+
+--
+-- TOC entry 3859 (class 2606 OID 17154)
+-- Name: quiz_answers quiz_answers_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_answers
+    ADD CONSTRAINT quiz_answers_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3848 (class 2606 OID 17079)
+-- Name: quiz_questions quiz_questions_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_questions
+    ADD CONSTRAINT quiz_questions_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3852 (class 2606 OID 17101)
+-- Name: quiz_runs quiz_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_runs
+    ADD CONSTRAINT quiz_runs_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3855 (class 2606 OID 17127)
+-- Name: quiz_submissions quiz_submissions_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_submissions
+    ADD CONSTRAINT quiz_submissions_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3846 (class 2606 OID 17062)
+-- Name: quizzes quizzes_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quizzes
+    ADD CONSTRAINT quizzes_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3730 (class 2606 OID 16472)
+-- Name: role_permissions role_permissions_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.role_permissions
+    ADD CONSTRAINT role_permissions_pkey PRIMARY KEY (role_id, permission_id);
+
+
+--
+-- TOC entry 3726 (class 2606 OID 16467)
+-- Name: roles roles_name_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.roles
+    ADD CONSTRAINT roles_name_key UNIQUE (name);
+
+
+--
+-- TOC entry 3728 (class 2606 OID 16465)
+-- Name: roles roles_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.roles
+    ADD CONSTRAINT roles_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3755 (class 2606 OID 16580)
+-- Name: subjects subjects_code_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.subjects
+    ADD CONSTRAINT subjects_code_key UNIQUE (code);
+
+
+--
+-- TOC entry 3757 (class 2606 OID 16578)
+-- Name: subjects subjects_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.subjects
+    ADD CONSTRAINT subjects_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3787 (class 2606 OID 16739)
+-- Name: subscription_plans subscription_plans_code_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.subscription_plans
+    ADD CONSTRAINT subscription_plans_code_key UNIQUE (code);
+
+
+--
+-- TOC entry 3789 (class 2606 OID 16737)
+-- Name: subscription_plans subscription_plans_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.subscription_plans
+    ADD CONSTRAINT subscription_plans_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3792 (class 2606 OID 16751)
+-- Name: subscriptions subscriptions_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.subscriptions
+    ADD CONSTRAINT subscriptions_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3768 (class 2606 OID 16615)
+-- Name: topics topics_code_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.topics
+    ADD CONSTRAINT topics_code_key UNIQUE (code);
+
+
+--
+-- TOC entry 3770 (class 2606 OID 16613)
+-- Name: topics topics_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.topics
+    ADD CONSTRAINT topics_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3869 (class 2606 OID 17225)
+-- Name: content_versions uk_content_document_version; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_versions
+    ADD CONSTRAINT uk_content_document_version UNIQUE (document_id, version_number);
+
+
+--
+-- TOC entry 3836 (class 2606 OID 16971)
+-- Name: question_options uk_question_option_order; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_options
+    ADD CONSTRAINT uk_question_option_order UNIQUE (question_version_id, option_order);
+
+
+--
+-- TOC entry 3832 (class 2606 OID 16949)
+-- Name: question_versions uk_question_version; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_versions
+    ADD CONSTRAINT uk_question_version UNIQUE (question_id, version_number);
+
+
+--
+-- TOC entry 3850 (class 2606 OID 17081)
+-- Name: quiz_questions uk_quiz_question; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_questions
+    ADD CONSTRAINT uk_quiz_question UNIQUE (quiz_id, question_id);
+
+
+--
+-- TOC entry 3820 (class 2606 OID 16880)
+-- Name: attendance_records uk_session_student_attendance; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.attendance_records
+    ADD CONSTRAINT uk_session_student_attendance UNIQUE (session_id, student_id);
+
+
+--
+-- TOC entry 3857 (class 2606 OID 17129)
+-- Name: quiz_submissions uk_student_quiz_attempt; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_submissions
+    ADD CONSTRAINT uk_student_quiz_attempt UNIQUE (quiz_id, student_id, attempt_number);
+
+
+--
+-- TOC entry 3861 (class 2606 OID 17156)
+-- Name: quiz_answers uk_submission_question_answer; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_answers
+    ADD CONSTRAINT uk_submission_question_answer UNIQUE (submission_id, question_id);
+
+
+--
+-- TOC entry 3798 (class 2606 OID 16774)
+-- Name: enrollments uk_user_course_enrollment; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.enrollments
+    ADD CONSTRAINT uk_user_course_enrollment UNIQUE (user_id, course_id);
+
+
+--
+-- TOC entry 3738 (class 2606 OID 16508)
+-- Name: user_roles user_roles_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.user_roles
+    ADD CONSTRAINT user_roles_pkey PRIMARY KEY (user_id, role_id);
+
+
+--
+-- TOC entry 3734 (class 2606 OID 16501)
+-- Name: users users_email_key; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_email_key UNIQUE (email);
+
+
+--
+-- TOC entry 3736 (class 2606 OID 16499)
+-- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.users
+    ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 3720 (class 1259 OID 16445)
+-- Name: flyway_schema_history_s_idx; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX flyway_schema_history_s_idx ON public.flyway_schema_history USING btree (success);
+
+
+--
+-- TOC entry 3751 (class 1259 OID 16567)
+-- Name: idx_audit_logs_action; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_audit_logs_action ON public.audit_logs USING btree (action);
+
+
+--
+-- TOC entry 3752 (class 1259 OID 16568)
+-- Name: idx_audit_logs_created_at; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_audit_logs_created_at ON public.audit_logs USING btree (created_at);
+
+
+--
+-- TOC entry 3753 (class 1259 OID 16566)
+-- Name: idx_audit_logs_user_id; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_audit_logs_user_id ON public.audit_logs USING btree (user_id);
+
+
+--
+-- TOC entry 3813 (class 1259 OID 16864)
+-- Name: idx_class_sessions_course; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_class_sessions_course ON public.class_sessions USING btree (course_id);
+
+
+--
+-- TOC entry 3814 (class 1259 OID 16865)
+-- Name: idx_class_sessions_instructor; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_class_sessions_instructor ON public.class_sessions USING btree (instructor_id);
+
+
+--
+-- TOC entry 3815 (class 1259 OID 16866)
+-- Name: idx_class_sessions_start_time; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_class_sessions_start_time ON public.class_sessions USING btree (start_time);
+
+
+--
+-- TOC entry 3816 (class 1259 OID 16867)
+-- Name: idx_class_sessions_status; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_class_sessions_status ON public.class_sessions USING btree (status);
+
+
+--
+-- TOC entry 3864 (class 1259 OID 17212)
+-- Name: idx_content_docs_status; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_content_docs_status ON public.content_documents USING btree (status);
+
+
+--
+-- TOC entry 3865 (class 1259 OID 17213)
+-- Name: idx_content_docs_subject; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_content_docs_subject ON public.content_documents USING btree (subject_id);
+
+
+--
+-- TOC entry 3781 (class 1259 OID 16686)
+-- Name: idx_course_modules_course; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_course_modules_course ON public.course_modules USING btree (course_id);
+
+
+--
+-- TOC entry 3775 (class 1259 OID 16669)
+-- Name: idx_courses_grade; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_courses_grade ON public.courses USING btree (grade_id);
+
+
+--
+-- TOC entry 3776 (class 1259 OID 16670)
+-- Name: idx_courses_olympiad; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_courses_olympiad ON public.courses USING btree (olympiad_program_id);
+
+
+--
+-- TOC entry 3777 (class 1259 OID 16667)
+-- Name: idx_courses_status; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_courses_status ON public.courses USING btree (status);
+
+
+--
+-- TOC entry 3778 (class 1259 OID 16668)
+-- Name: idx_courses_subject; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_courses_subject ON public.courses USING btree (subject_id);
+
+
+--
+-- TOC entry 3748 (class 1259 OID 16550)
+-- Name: idx_email_verification_token_hash; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_email_verification_token_hash ON public.email_verification_tokens USING btree (token_hash);
+
+
+--
+-- TOC entry 3795 (class 1259 OID 16786)
+-- Name: idx_enrollments_course; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_enrollments_course ON public.enrollments USING btree (course_id);
+
+
+--
+-- TOC entry 3796 (class 1259 OID 16785)
+-- Name: idx_enrollments_user; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_enrollments_user ON public.enrollments USING btree (user_id);
+
+
+--
+-- TOC entry 3876 (class 1259 OID 17319)
+-- Name: idx_notifications_user_unread; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_notifications_user_unread ON public.notifications USING btree (user_id, is_read);
+
+
+--
+-- TOC entry 3739 (class 1259 OID 16534)
+-- Name: idx_password_reset_token_hash; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_password_reset_token_hash ON public.password_reset_tokens USING btree (token_hash);
+
+
+--
+-- TOC entry 3799 (class 1259 OID 16823)
+-- Name: idx_payments_status; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_payments_status ON public.payments USING btree (status);
+
+
+--
+-- TOC entry 3800 (class 1259 OID 16822)
+-- Name: idx_payments_user; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_payments_user ON public.payments USING btree (user_id);
+
+
+--
+-- TOC entry 3842 (class 1259 OID 17042)
+-- Name: idx_question_import_rows_job; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_question_import_rows_job ON public.question_import_rows USING btree (job_id);
+
+
+--
+-- TOC entry 3837 (class 1259 OID 17003)
+-- Name: idx_question_review_decisions_question; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_question_review_decisions_question ON public.question_review_decisions USING btree (question_id);
+
+
+--
+-- TOC entry 3821 (class 1259 OID 16935)
+-- Name: idx_questions_difficulty; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_questions_difficulty ON public.questions USING btree (difficulty);
+
+
+--
+-- TOC entry 3822 (class 1259 OID 16932)
+-- Name: idx_questions_status; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_questions_status ON public.questions USING btree (status);
+
+
+--
+-- TOC entry 3823 (class 1259 OID 16933)
+-- Name: idx_questions_subject; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_questions_subject ON public.questions USING btree (subject_id);
+
+
+--
+-- TOC entry 3824 (class 1259 OID 16934)
+-- Name: idx_questions_topic; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_questions_topic ON public.questions USING btree (topic_id);
+
+
+--
+-- TOC entry 3853 (class 1259 OID 17145)
+-- Name: idx_quiz_submissions_student; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_quiz_submissions_student ON public.quiz_submissions USING btree (student_id);
+
+
+--
+-- TOC entry 3790 (class 1259 OID 16762)
+-- Name: idx_subscriptions_user_status; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_subscriptions_user_status ON public.subscriptions USING btree (user_id, status);
+
+
+--
+-- TOC entry 3766 (class 1259 OID 16626)
+-- Name: idx_topics_subject; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_topics_subject ON public.topics USING btree (subject_id);
+
+
+--
+-- TOC entry 3731 (class 1259 OID 16502)
+-- Name: idx_users_email; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_users_email ON public.users USING btree (email);
+
+
+--
+-- TOC entry 3732 (class 1259 OID 16503)
+-- Name: idx_users_status; Type: INDEX; Schema: public; Owner: olympiad_user
+--
+
+CREATE INDEX idx_users_status ON public.users USING btree (status);
+
+
+--
+-- TOC entry 3906 (class 2606 OID 16881)
+-- Name: attendance_records attendance_records_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.attendance_records
+    ADD CONSTRAINT attendance_records_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.class_sessions(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3907 (class 2606 OID 16886)
+-- Name: attendance_records attendance_records_student_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.attendance_records
+    ADD CONSTRAINT attendance_records_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3885 (class 2606 OID 16561)
+-- Name: audit_logs audit_logs_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.audit_logs
+    ADD CONSTRAINT audit_logs_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3904 (class 2606 OID 16854)
+-- Name: class_sessions class_sessions_course_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.class_sessions
+    ADD CONSTRAINT class_sessions_course_id_fkey FOREIGN KEY (course_id) REFERENCES public.courses(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3905 (class 2606 OID 16859)
+-- Name: class_sessions class_sessions_instructor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.class_sessions
+    ADD CONSTRAINT class_sessions_instructor_id_fkey FOREIGN KEY (instructor_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3934 (class 2606 OID 17207)
+-- Name: content_documents content_documents_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_documents
+    ADD CONSTRAINT content_documents_author_id_fkey FOREIGN KEY (author_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3935 (class 2606 OID 17192)
+-- Name: content_documents content_documents_grade_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_documents
+    ADD CONSTRAINT content_documents_grade_id_fkey FOREIGN KEY (grade_id) REFERENCES public.grades(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3936 (class 2606 OID 17197)
+-- Name: content_documents content_documents_olympiad_program_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_documents
+    ADD CONSTRAINT content_documents_olympiad_program_id_fkey FOREIGN KEY (olympiad_program_id) REFERENCES public.olympiad_programs(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3937 (class 2606 OID 17187)
+-- Name: content_documents content_documents_subject_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_documents
+    ADD CONSTRAINT content_documents_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.subjects(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3938 (class 2606 OID 17202)
+-- Name: content_documents content_documents_topic_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_documents
+    ADD CONSTRAINT content_documents_topic_id_fkey FOREIGN KEY (topic_id) REFERENCES public.topics(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3941 (class 2606 OID 17256)
+-- Name: content_review_assignments content_review_assignments_assigned_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_review_assignments
+    ADD CONSTRAINT content_review_assignments_assigned_by_fkey FOREIGN KEY (assigned_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3942 (class 2606 OID 17246)
+-- Name: content_review_assignments content_review_assignments_document_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_review_assignments
+    ADD CONSTRAINT content_review_assignments_document_version_id_fkey FOREIGN KEY (document_version_id) REFERENCES public.content_versions(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3943 (class 2606 OID 17251)
+-- Name: content_review_assignments content_review_assignments_reviewer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_review_assignments
+    ADD CONSTRAINT content_review_assignments_reviewer_id_fkey FOREIGN KEY (reviewer_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3944 (class 2606 OID 17277)
+-- Name: content_review_comments content_review_comments_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_review_comments
+    ADD CONSTRAINT content_review_comments_author_id_fkey FOREIGN KEY (author_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3945 (class 2606 OID 17272)
+-- Name: content_review_comments content_review_comments_document_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_review_comments
+    ADD CONSTRAINT content_review_comments_document_version_id_fkey FOREIGN KEY (document_version_id) REFERENCES public.content_versions(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3946 (class 2606 OID 17293)
+-- Name: content_review_decisions content_review_decisions_document_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_review_decisions
+    ADD CONSTRAINT content_review_decisions_document_version_id_fkey FOREIGN KEY (document_version_id) REFERENCES public.content_versions(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3947 (class 2606 OID 17298)
+-- Name: content_review_decisions content_review_decisions_reviewer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_review_decisions
+    ADD CONSTRAINT content_review_decisions_reviewer_id_fkey FOREIGN KEY (reviewer_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3939 (class 2606 OID 17226)
+-- Name: content_versions content_versions_document_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_versions
+    ADD CONSTRAINT content_versions_document_id_fkey FOREIGN KEY (document_id) REFERENCES public.content_documents(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3940 (class 2606 OID 17231)
+-- Name: content_versions content_versions_uploaded_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.content_versions
+    ADD CONSTRAINT content_versions_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3893 (class 2606 OID 16693)
+-- Name: course_instructors course_instructors_course_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.course_instructors
+    ADD CONSTRAINT course_instructors_course_id_fkey FOREIGN KEY (course_id) REFERENCES public.courses(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3894 (class 2606 OID 16698)
+-- Name: course_instructors course_instructors_instructor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.course_instructors
+    ADD CONSTRAINT course_instructors_instructor_id_fkey FOREIGN KEY (instructor_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3892 (class 2606 OID 16681)
+-- Name: course_modules course_modules_course_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.course_modules
+    ADD CONSTRAINT course_modules_course_id_fkey FOREIGN KEY (course_id) REFERENCES public.courses(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3895 (class 2606 OID 16715)
+-- Name: course_resources course_resources_course_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.course_resources
+    ADD CONSTRAINT course_resources_course_id_fkey FOREIGN KEY (course_id) REFERENCES public.courses(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3896 (class 2606 OID 16720)
+-- Name: course_resources course_resources_module_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.course_resources
+    ADD CONSTRAINT course_resources_module_id_fkey FOREIGN KEY (module_id) REFERENCES public.course_modules(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3888 (class 2606 OID 16652)
+-- Name: courses courses_grade_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.courses
+    ADD CONSTRAINT courses_grade_id_fkey FOREIGN KEY (grade_id) REFERENCES public.grades(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3889 (class 2606 OID 16657)
+-- Name: courses courses_olympiad_program_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.courses
+    ADD CONSTRAINT courses_olympiad_program_id_fkey FOREIGN KEY (olympiad_program_id) REFERENCES public.olympiad_programs(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3890 (class 2606 OID 16662)
+-- Name: courses courses_primary_instructor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.courses
+    ADD CONSTRAINT courses_primary_instructor_id_fkey FOREIGN KEY (primary_instructor_id) REFERENCES public.users(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3891 (class 2606 OID 16647)
+-- Name: courses courses_subject_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.courses
+    ADD CONSTRAINT courses_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.subjects(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3884 (class 2606 OID 16545)
+-- Name: email_verification_tokens email_verification_tokens_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.email_verification_tokens
+    ADD CONSTRAINT email_verification_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3899 (class 2606 OID 16780)
+-- Name: enrollments enrollments_course_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.enrollments
+    ADD CONSTRAINT enrollments_course_id_fkey FOREIGN KEY (course_id) REFERENCES public.courses(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3900 (class 2606 OID 16775)
+-- Name: enrollments enrollments_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.enrollments
+    ADD CONSTRAINT enrollments_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3948 (class 2606 OID 17314)
+-- Name: notifications notifications_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.notifications
+    ADD CONSTRAINT notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3883 (class 2606 OID 16529)
+-- Name: password_reset_tokens password_reset_tokens_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.password_reset_tokens
+    ADD CONSTRAINT password_reset_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3901 (class 2606 OID 16812)
+-- Name: payments payments_course_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_course_id_fkey FOREIGN KEY (course_id) REFERENCES public.courses(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3902 (class 2606 OID 16817)
+-- Name: payments payments_subscription_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_subscription_id_fkey FOREIGN KEY (subscription_id) REFERENCES public.subscriptions(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3903 (class 2606 OID 16807)
+-- Name: payments payments_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3919 (class 2606 OID 17021)
+-- Name: question_import_jobs question_import_jobs_uploaded_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_import_jobs
+    ADD CONSTRAINT question_import_jobs_uploaded_by_fkey FOREIGN KEY (uploaded_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3920 (class 2606 OID 17037)
+-- Name: question_import_rows question_import_rows_job_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_import_rows
+    ADD CONSTRAINT question_import_rows_job_id_fkey FOREIGN KEY (job_id) REFERENCES public.question_import_jobs(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3915 (class 2606 OID 16972)
+-- Name: question_options question_options_question_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_options
+    ADD CONSTRAINT question_options_question_version_id_fkey FOREIGN KEY (question_version_id) REFERENCES public.question_versions(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3916 (class 2606 OID 16988)
+-- Name: question_review_decisions question_review_decisions_question_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_review_decisions
+    ADD CONSTRAINT question_review_decisions_question_id_fkey FOREIGN KEY (question_id) REFERENCES public.questions(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3917 (class 2606 OID 16993)
+-- Name: question_review_decisions question_review_decisions_question_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_review_decisions
+    ADD CONSTRAINT question_review_decisions_question_version_id_fkey FOREIGN KEY (question_version_id) REFERENCES public.question_versions(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3918 (class 2606 OID 16998)
+-- Name: question_review_decisions question_review_decisions_reviewer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_review_decisions
+    ADD CONSTRAINT question_review_decisions_reviewer_id_fkey FOREIGN KEY (reviewer_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3913 (class 2606 OID 16955)
+-- Name: question_versions question_versions_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_versions
+    ADD CONSTRAINT question_versions_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3914 (class 2606 OID 16950)
+-- Name: question_versions question_versions_question_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.question_versions
+    ADD CONSTRAINT question_versions_question_id_fkey FOREIGN KEY (question_id) REFERENCES public.questions(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3908 (class 2606 OID 16927)
+-- Name: questions questions_author_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.questions
+    ADD CONSTRAINT questions_author_id_fkey FOREIGN KEY (author_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3909 (class 2606 OID 16912)
+-- Name: questions questions_grade_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.questions
+    ADD CONSTRAINT questions_grade_id_fkey FOREIGN KEY (grade_id) REFERENCES public.grades(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3910 (class 2606 OID 16917)
+-- Name: questions questions_olympiad_program_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.questions
+    ADD CONSTRAINT questions_olympiad_program_id_fkey FOREIGN KEY (olympiad_program_id) REFERENCES public.olympiad_programs(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3911 (class 2606 OID 16907)
+-- Name: questions questions_subject_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.questions
+    ADD CONSTRAINT questions_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.subjects(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3912 (class 2606 OID 16922)
+-- Name: questions questions_topic_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.questions
+    ADD CONSTRAINT questions_topic_id_fkey FOREIGN KEY (topic_id) REFERENCES public.topics(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3931 (class 2606 OID 17162)
+-- Name: quiz_answers quiz_answers_question_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_answers
+    ADD CONSTRAINT quiz_answers_question_id_fkey FOREIGN KEY (question_id) REFERENCES public.questions(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3932 (class 2606 OID 17167)
+-- Name: quiz_answers quiz_answers_selected_option_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_answers
+    ADD CONSTRAINT quiz_answers_selected_option_id_fkey FOREIGN KEY (selected_option_id) REFERENCES public.question_options(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3933 (class 2606 OID 17157)
+-- Name: quiz_answers quiz_answers_submission_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_answers
+    ADD CONSTRAINT quiz_answers_submission_id_fkey FOREIGN KEY (submission_id) REFERENCES public.quiz_submissions(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3923 (class 2606 OID 17087)
+-- Name: quiz_questions quiz_questions_question_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_questions
+    ADD CONSTRAINT quiz_questions_question_id_fkey FOREIGN KEY (question_id) REFERENCES public.questions(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3924 (class 2606 OID 17082)
+-- Name: quiz_questions quiz_questions_quiz_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_questions
+    ADD CONSTRAINT quiz_questions_quiz_id_fkey FOREIGN KEY (quiz_id) REFERENCES public.quizzes(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3925 (class 2606 OID 17112)
+-- Name: quiz_runs quiz_runs_pushed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_runs
+    ADD CONSTRAINT quiz_runs_pushed_by_fkey FOREIGN KEY (pushed_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3926 (class 2606 OID 17102)
+-- Name: quiz_runs quiz_runs_quiz_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_runs
+    ADD CONSTRAINT quiz_runs_quiz_id_fkey FOREIGN KEY (quiz_id) REFERENCES public.quizzes(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3927 (class 2606 OID 17107)
+-- Name: quiz_runs quiz_runs_session_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_runs
+    ADD CONSTRAINT quiz_runs_session_id_fkey FOREIGN KEY (session_id) REFERENCES public.class_sessions(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3928 (class 2606 OID 17130)
+-- Name: quiz_submissions quiz_submissions_quiz_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_submissions
+    ADD CONSTRAINT quiz_submissions_quiz_id_fkey FOREIGN KEY (quiz_id) REFERENCES public.quizzes(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3929 (class 2606 OID 17135)
+-- Name: quiz_submissions quiz_submissions_quiz_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_submissions
+    ADD CONSTRAINT quiz_submissions_quiz_run_id_fkey FOREIGN KEY (quiz_run_id) REFERENCES public.quiz_runs(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3930 (class 2606 OID 17140)
+-- Name: quiz_submissions quiz_submissions_student_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quiz_submissions
+    ADD CONSTRAINT quiz_submissions_student_id_fkey FOREIGN KEY (student_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3921 (class 2606 OID 17063)
+-- Name: quizzes quizzes_course_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quizzes
+    ADD CONSTRAINT quizzes_course_id_fkey FOREIGN KEY (course_id) REFERENCES public.courses(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3922 (class 2606 OID 17068)
+-- Name: quizzes quizzes_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.quizzes
+    ADD CONSTRAINT quizzes_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3879 (class 2606 OID 16478)
+-- Name: role_permissions role_permissions_permission_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.role_permissions
+    ADD CONSTRAINT role_permissions_permission_id_fkey FOREIGN KEY (permission_id) REFERENCES public.permissions(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3880 (class 2606 OID 16473)
+-- Name: role_permissions role_permissions_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.role_permissions
+    ADD CONSTRAINT role_permissions_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3897 (class 2606 OID 16757)
+-- Name: subscriptions subscriptions_plan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.subscriptions
+    ADD CONSTRAINT subscriptions_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.subscription_plans(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3898 (class 2606 OID 16752)
+-- Name: subscriptions subscriptions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.subscriptions
+    ADD CONSTRAINT subscriptions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3886 (class 2606 OID 16621)
+-- Name: topics topics_parent_topic_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.topics
+    ADD CONSTRAINT topics_parent_topic_id_fkey FOREIGN KEY (parent_topic_id) REFERENCES public.topics(id) ON DELETE SET NULL;
+
+
+--
+-- TOC entry 3887 (class 2606 OID 16616)
+-- Name: topics topics_subject_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.topics
+    ADD CONSTRAINT topics_subject_id_fkey FOREIGN KEY (subject_id) REFERENCES public.subjects(id) ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 3881 (class 2606 OID 16514)
+-- Name: user_roles user_roles_role_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.user_roles
+    ADD CONSTRAINT user_roles_role_id_fkey FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE;
+
+
+--
+-- TOC entry 3882 (class 2606 OID 16509)
+-- Name: user_roles user_roles_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: olympiad_user
+--
+
+ALTER TABLE ONLY public.user_roles
+    ADD CONSTRAINT user_roles_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+-- Completed on 2027-01-01 12:52:12 UTC
+
+--
+-- PostgreSQL database dump complete
+--
+
+\unrestrict MvSDNWwbgZninrkFuKKDIzvmD1eAzgc29B4Wl5ysEc5kI4GeuWS71z9gP5LI0hs
+

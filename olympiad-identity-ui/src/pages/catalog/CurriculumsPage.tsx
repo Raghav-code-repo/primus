@@ -20,17 +20,21 @@ import {
   curriculumSubtopicApi,
   subtopicApi,
   topicApi,
+  programApi,
+  gradeApi,
+  subjectApi,
 } from '../../api/academicCatalogApi'
 import type {
-  CatalogStatus,
   CreateCurriculumVersionRequest,
   CurriculumSubtopic,
   CurriculumTopic,
   CurriculumVersion,
+  Grade,
+  Program,
+  Subject,
   Subtopic,
   Topic,
 } from '../../types/academicCatalog'
-import { CATALOG_STATUS_OPTIONS } from '../../utils/catalogStatus'
 
 type CurriculumVersionStatus = CurriculumVersion['status']
 
@@ -55,8 +59,16 @@ export function CatalogCurriculumsPage() {
   const [subtopics, setSubtopics] = useState<CurriculumSubtopic[]>([])
   const [masterTopics, setMasterTopics] = useState<Topic[]>([])
   const [masterSubtopics, setMasterSubtopics] = useState<Subtopic[]>([])
+  const [programs, setPrograms] = useState<Program[]>([])
+  const [grades, setGrades] = useState<Grade[]>([])
+  const [subjects, setSubjects] = useState<Subject[]>([])
   const [topicsLoading, setTopicsLoading] = useState(false)
   const [subtopicsLoading, setSubtopicsLoading] = useState(false)
+
+  // Create/Edit curriculum modal: cascading dropdown search state
+  const [programSearch, setProgramSearch] = useState('')
+  const [gradeSearch, setGradeSearch] = useState('')
+  const [subjectSearch, setSubjectSearch] = useState('')
 
   // Syllabus modal state
   const [modalOpen, setModalOpen] = useState(false)
@@ -95,13 +107,11 @@ export function CatalogCurriculumsPage() {
     topicId: number
     displayOrder: number
     description: string
-    status: CatalogStatus
   }>({
     curriculumVersionId: '',
     topicId: 0,
     displayOrder: 1,
     description: '',
-    status: 'DRAFT',
   })
   const [topicSaving, setTopicSaving] = useState(false)
 
@@ -117,13 +127,11 @@ export function CatalogCurriculumsPage() {
     subtopicId: number
     displayOrder: number
     description: string
-    status: CatalogStatus
   }>({
     curriculumTopicId: '',
     subtopicId: 0,
     displayOrder: 1,
     description: '',
-    status: 'DRAFT',
   })
   const [subtopicSaving, setSubtopicSaving] = useState(false)
   const [subtopicConfirmOpen, setSubtopicConfirmOpen] = useState(false)
@@ -183,16 +191,23 @@ export function CatalogCurriculumsPage() {
     loadCurriculums()
   }, [loadCurriculums])
 
-  // Master topics / subtopics are needed to show names (the curriculum
-  // mappings only carry the master ids) and to populate the pickers.
+  // Master data is needed to show names (the curriculum mappings only carry
+  // the master ids) and to populate the pickers.
   const loadMasterData = useCallback(async () => {
     try {
-      const [topicData, subtopicData] = await Promise.all([
-        topicApi.listTopics(),
-        subtopicApi.listSubtopics(),
-      ])
+      const [topicData, subtopicData, programData, gradeData, subjectData] =
+        await Promise.all([
+          topicApi.listTopics(),
+          subtopicApi.listSubtopics(),
+          programApi.listPrograms(),
+          gradeApi.listGrades(),
+          subjectApi.listSubjects(),
+        ])
       setMasterTopics(topicData)
       setMasterSubtopics(subtopicData)
+      setPrograms(programData)
+      setGrades(gradeData)
+      setSubjects(subjectData)
     } catch (err: any) {
       toast({ variant: 'error', title: 'Load failed', description: err?.message || 'Could not load topics.' })
     }
@@ -212,6 +227,25 @@ export function CatalogCurriculumsPage() {
     () => new Map(masterSubtopics.map((s) => [s.id, s])),
     [masterSubtopics],
   )
+  const programById = useMemo(() => new Map(programs.map((p) => [p.id, p])), [programs])
+  const gradeById = useMemo(() => new Map(grades.map((g) => [g.id, g])), [grades])
+  const subjectById = useMemo(() => new Map(subjects.map((s) => [s.id, s])), [subjects])
+
+  // Filtered lists for create/edit dropdowns (case-insensitive name search)
+  const filteredPrograms = useMemo(() => {
+    const q = programSearch.trim().toLowerCase()
+    return programs.filter((p) => p.programName.toLowerCase().includes(q))
+  }, [programs, programSearch])
+
+  const filteredGrades = useMemo(() => {
+    const q = gradeSearch.trim().toLowerCase()
+    return grades.filter((g) => g.gradeName.toLowerCase().includes(q))
+  }, [grades, gradeSearch])
+
+  const filteredSubjects = useMemo(() => {
+    const q = subjectSearch.trim().toLowerCase()
+    return subjects.filter((s) => s.subjectName.toLowerCase().includes(q))
+  }, [subjects, subjectSearch])
   const selectedCurriculum = useMemo(
     () => curriculums.find((c) => c.id === selectedCurriculumId) ?? null,
     [curriculums, selectedCurriculumId],
@@ -252,7 +286,36 @@ export function CatalogCurriculumsPage() {
     setModalOpen(true)
   }
 
+  // Create/Edit curriculum: cascading dropdown handlers
+  const handleProgramChange = useCallback((programId: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      programId,
+      gradeId: 0,
+      subjectId: 0,
+    }))
+    setGradeSearch('')
+    setSubjectSearch('')
+  }, [])
+
+  const handleGradeChange = useCallback((gradeId: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      gradeId,
+      subjectId: 0,
+    }))
+    setSubjectSearch('')
+  }, [])
+
+  const handleSubjectChange = useCallback((subjectId: number) => {
+    setFormData((prev) => ({ ...prev, subjectId }))
+  }, [])
+
   const handleEdit = (curriculum: CurriculumVersion) => {
+    if (curriculum.status === 'PUBLISHED') {
+      toast({ variant: 'error', title: 'Edit blocked', description: 'Published curriculums cannot be modified.' })
+      return
+    }
     setEditing(true)
     setEditingId(curriculum.id)
     setFormData({
@@ -310,6 +373,53 @@ export function CatalogCurriculumsPage() {
     }
   }
 
+  const handlePublish = async (id: string) => {
+    setSaving(true)
+    try {
+      await curriculumApi.publishCurriculum(id)
+      await loadCurriculums()
+      toast({ variant: 'success', title: 'Published', description: 'Curriculum published successfully.' })
+    } catch (err: any) {
+      toast({ variant: 'error', title: 'Publish failed', description: err?.message || 'Unknown error' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleActivateTopic = async (id: string) => {
+    if (selectedCurriculum?.status === 'PUBLISHED') {
+      toast({ variant: 'error', title: 'Activation blocked', description: 'Cannot activate mappings in a PUBLISHED curriculum version.' })
+      return
+    }
+    setSaving(true)
+    try {
+      await curriculumTopicApi.activateCurriculumTopic(id)
+      if (selectedCurriculumId) await loadTopics(selectedCurriculumId)
+      toast({ variant: 'success', title: 'Topic mapping activated', description: 'The topic mapping is now ACTIVE.' })
+    } catch (err: any) {
+      toast({ variant: 'error', title: 'Activate failed', description: err?.message || 'Unknown error' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleActivateSubtopic = async (id: string) => {
+    if (selectedCurriculum?.status === 'PUBLISHED') {
+      toast({ variant: 'error', title: 'Activation blocked', description: 'Cannot activate mappings in a PUBLISHED curriculum version.' })
+      return
+    }
+    setSaving(true)
+    try {
+      await curriculumSubtopicApi.activateCurriculumSubtopic(id)
+      if (selectedTopicId) await loadSubtopics(selectedTopicId)
+      toast({ variant: 'success', title: 'Subtopic mapping activated', description: 'The subtopic mapping is now ACTIVE.' })
+    } catch (err: any) {
+      toast({ variant: 'error', title: 'Activate failed', description: err?.message || 'Unknown error' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
   // Topic handlers
   const handleSelectCurriculum = (id: string) => {
     setSelectedCurriculumId(id)
@@ -333,8 +443,6 @@ export function CatalogCurriculumsPage() {
         curriculumVersionId: selectedCurriculumId,
         topicId,
         displayOrder: maxOrder + 1,
-        description: '',
-        status: 'DRAFT',
       })
       await loadTopics(selectedCurriculumId)
       toast({ variant: 'success', title: 'Added', description: 'Topic added to curriculum.' })
@@ -344,13 +452,16 @@ export function CatalogCurriculumsPage() {
   }
 
   const handleEditTopic = (topic: CurriculumTopic) => {
+    if (selectedCurriculum?.status === 'PUBLISHED') {
+      toast({ variant: 'error', title: 'Edit blocked', description: 'Published curriculums cannot be modified.' })
+      return
+    }
     setTopicEditingId(topic.id)
     setTopicFormData({
       curriculumVersionId: topic.curriculumVersionId,
       topicId: topic.topicId,
       displayOrder: topic.displayOrder,
       description: topic.description ?? '',
-      status: topic.status ?? 'DRAFT',
     })
     setTopicModalOpen(true)
   }
@@ -368,7 +479,6 @@ export function CatalogCurriculumsPage() {
         topicId: topicFormData.topicId,
         displayOrder: topicFormData.displayOrder,
         description: topicFormData.description.trim() || undefined,
-        status: topicFormData.status,
       }
       if (topicEditingId) {
         // PUT /api/v1/curriculum-topics/{id}: the id of the curriculum topic mapping.
@@ -415,13 +525,16 @@ export function CatalogCurriculumsPage() {
 
   // Subtopic handlers
   const handleEditSubtopic = (subtopic: CurriculumSubtopic) => {
+    if (selectedCurriculum?.status === 'PUBLISHED') {
+      toast({ variant: 'error', title: 'Edit blocked', description: 'Published curriculums cannot be modified.' })
+      return
+    }
     setSubtopicEditingId(subtopic.id)
     setSubtopicFormData({
       curriculumTopicId: subtopic.curriculumTopicId,
       subtopicId: subtopic.subtopicId,
       displayOrder: subtopic.displayOrder,
       description: subtopic.description ?? '',
-      status: subtopic.status ?? 'DRAFT',
     })
     setSubtopicModalOpen(true)
   }
@@ -439,7 +552,6 @@ export function CatalogCurriculumsPage() {
         subtopicId: subtopicFormData.subtopicId,
         displayOrder: subtopicFormData.displayOrder,
         description: subtopicFormData.description.trim() || undefined,
-        status: subtopicFormData.status,
       }
       if (subtopicEditingId) {
         // PUT /api/v1/curriculum-subtopics/{id}: the id of the curriculum subtopic mapping.
@@ -625,9 +737,15 @@ export function CatalogCurriculumsPage() {
                         <tr key={c.id}>
                           <td>{c.versionNo}</td>
                           <td>{c.versionName}</td>
-                          <td>#{c.programId}</td>
-                          <td>#{c.gradeId}</td>
-                          <td>#{c.subjectId}</td>
+                          <td>
+                            {programById.get(c.programId)?.programName ?? `Program #${c.programId}`}
+                          </td>
+                          <td>
+                            {gradeById.get(c.gradeId)?.gradeName ?? `Grade #${c.gradeId}`}
+                          </td>
+                          <td>
+                            {subjectById.get(c.subjectId)?.subjectName ?? `Subject #${c.subjectId}`}
+                          </td>
                           <td>{c.effectiveFrom}</td>
                           <td>
                             <span className={`status-badge ${statusClass(c.status)}`}>
@@ -639,15 +757,28 @@ export function CatalogCurriculumsPage() {
                               variant="ghost"
                               size="sm"
                               onClick={() => handleEdit(c)}
-                              title="Edit"
+                              disabled={c.status === 'PUBLISHED'}
+                              title={c.status === 'PUBLISHED' ? 'Published curriculums cannot be modified' : 'Edit'}
                             >
                               <Edit2 size={16} strokeWidth={2} aria-hidden="true" />
                             </Button>
+                            {c.status === 'DRAFT' && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => void handlePublish(c.id)}
+                                disabled={saving}
+                                title="Publish curriculum"
+                              >
+                                Publish
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => handleDelete(c.id)}
-                              title="Delete"
+                              disabled={c.status === 'PUBLISHED'}
+                              title={c.status === 'PUBLISHED' ? 'Published curriculums cannot be deleted' : 'Delete'}
                             >
                               <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                             </Button>
@@ -755,18 +886,32 @@ export function CatalogCurriculumsPage() {
                               onClick={() => handleSelectTopic(topic.id)}
                             >
                               <div className="panel-item-info">
-                                <div className="panel-item-name">
-                                  {masterTopicById.get(topic.topicId)?.topicName ?? `Topic #${topic.topicId}`}
-                                </div>
-                                <div className="panel-item-version">
-                                  #{topic.displayOrder}
-                                  {masterTopicById.get(topic.topicId)?.topicCode
-                                    ? ` · ${masterTopicById.get(topic.topicId)?.topicCode}`
-                                    : ''}
-                                  {topic.status ? ` · ${topic.status}` : ''}
-                                </div>
+                                  <div className="panel-item-name">
+                                    {masterTopicById.get(topic.topicId)?.topicName ?? 'Unknown topic'}
+                                  </div>
+                                  <div className="panel-item-version">
+                                    #{topic.displayOrder}
+                                    {masterTopicById.get(topic.topicId)?.topicCode
+                                      ? ` · ${masterTopicById.get(topic.topicId)?.topicCode}`
+                                      : ''}
+                                    {topic.status ? ` · ${topic.status}` : ''}
+                                  </div>
                               </div>
                               <div className="panel-item-actions">
+                                {selectedCurriculum?.status !== 'PUBLISHED' && topic.status !== 'ACTIVE' && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      void handleActivateTopic(topic.id)
+                                    }}
+                                    disabled={saving}
+                                    title="Activate topic mapping"
+                                  >
+                                    Activate
+                                  </Button>
+                                )}
                                 <Button
                                   variant="ghost"
                                   size="sm"
@@ -813,7 +958,6 @@ export function CatalogCurriculumsPage() {
                                 subtopicId: Number(val),
                                 displayOrder: maxOrder + 1,
                                 description: '',
-                                status: 'DRAFT',
                               })
                               await loadSubtopics(selectedTopicId)
                               toast({ variant: 'success', title: 'Added', description: 'Subtopic added.' })
@@ -861,10 +1005,10 @@ export function CatalogCurriculumsPage() {
                               className="panel-item"
                             >
                               <div className="panel-item-info">
-                                <div className="panel-item-name">
-                                  {masterSubtopicById.get(subtopic.subtopicId)?.subtopicName ??
-                                    `Subtopic #${subtopic.subtopicId}`}
-                                </div>
+                                  <div className="panel-item-name">
+                                    {masterSubtopicById.get(subtopic.subtopicId)?.subtopicName ??
+                                      'Unknown subtopic'}
+                                  </div>
                                 <div className="panel-item-version">
                                   #{subtopic.displayOrder}
                                   {masterSubtopicById.get(subtopic.subtopicId)?.subtopicCode
@@ -874,6 +1018,20 @@ export function CatalogCurriculumsPage() {
                                 </div>
                               </div>
                               <div className="panel-item-actions">
+                                {selectedCurriculum?.status !== 'PUBLISHED' && subtopic.status !== 'ACTIVE' && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      void handleActivateSubtopic(subtopic.id)
+                                    }}
+                                    disabled={saving}
+                                    title="Activate subtopic mapping"
+                                  >
+                                    Activate
+                                  </Button>
+                                )}
                                 <Button
                                   variant="ghost"
                                   size="sm"
@@ -919,19 +1077,39 @@ export function CatalogCurriculumsPage() {
         <form onSubmit={handleSubmit} className="modal-form">
           <FormField
             id="programId"
-            label="Program"
+            label="Program Name"
             required
             hint="Select the program this curriculum belongs to"
           >
             {({ id }) => (
-              <input
-                id={id}
-                type="number"
-                className="form-control"
-                placeholder="Program ID"
-                value={formData.programId}
-                onChange={(e) => setFormData({ ...formData, programId: parseInt(e.target.value) || 0 })}
-              />
+              <>
+                <input
+                  id={`${id}-search`}
+                  type="text"
+                  className="form-control"
+                  placeholder="Search programs…"
+                  value={programSearch}
+                  onChange={(e) => setProgramSearch(e.target.value)}
+                  disabled={saving || loading}
+                />
+                <select
+                  id={id}
+                  className="form-control form-control--select mt-2"
+                  value={formData.programId}
+                  onChange={(e) => {
+                    const val = Number(e.target.value)
+                    handleProgramChange(val || 0)
+                  }}
+                  disabled={saving || loading}
+                >
+                  <option value="">Select a program…</option>
+                  {filteredPrograms.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.programName}
+                    </option>
+                  ))}
+                </select>
+              </>
             )}
           </FormField>
           <FormField
@@ -941,14 +1119,34 @@ export function CatalogCurriculumsPage() {
             hint="Select the grade this curriculum belongs to"
           >
             {({ id }) => (
-              <input
-                id={id}
-                type="number"
-                className="form-control"
-                placeholder="Grade ID"
-                value={formData.gradeId}
-                onChange={(e) => setFormData({ ...formData, gradeId: parseInt(e.target.value) || 0 })}
-              />
+              <>
+                <input
+                  id={`${id}-search`}
+                  type="text"
+                  className="form-control"
+                  placeholder="Search grades…"
+                  value={gradeSearch}
+                  onChange={(e) => setGradeSearch(e.target.value)}
+                  disabled={saving || loading || formData.programId === 0}
+                />
+                <select
+                  id={id}
+                  className="form-control form-control--select mt-2"
+                  value={formData.gradeId}
+                  onChange={(e) => {
+                    const val = Number(e.target.value)
+                    handleGradeChange(val || 0)
+                  }}
+                  disabled={saving || loading || formData.programId === 0}
+                >
+                  <option value="">Select a grade…</option>
+                  {filteredGrades.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.gradeName}
+                    </option>
+                  ))}
+                </select>
+              </>
             )}
           </FormField>
           <FormField
@@ -958,14 +1156,34 @@ export function CatalogCurriculumsPage() {
             hint="Select the subject this curriculum belongs to"
           >
             {({ id }) => (
-              <input
-                id={id}
-                type="number"
-                className="form-control"
-                placeholder="Subject ID"
-                value={formData.subjectId}
-                onChange={(e) => setFormData({ ...formData, subjectId: parseInt(e.target.value) || 0 })}
-              />
+              <>
+                <input
+                  id={`${id}-search`}
+                  type="text"
+                  className="form-control"
+                  placeholder="Search subjects…"
+                  value={subjectSearch}
+                  onChange={(e) => setSubjectSearch(e.target.value)}
+                  disabled={saving || loading || formData.gradeId === 0}
+                />
+                <select
+                  id={id}
+                  className="form-control form-control--select mt-2"
+                  value={formData.subjectId}
+                  onChange={(e) => {
+                    const val = Number(e.target.value)
+                    handleSubjectChange(val || 0)
+                  }}
+                  disabled={saving || loading || formData.gradeId === 0}
+                >
+                  <option value="">Select a subject…</option>
+                  {filteredSubjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.subjectName}
+                    </option>
+                  ))}
+                </select>
+              </>
             )}
           </FormField>
           <FormField
@@ -1129,21 +1347,6 @@ export function CatalogCurriculumsPage() {
               />
             )}
           </FormField>
-          <FormField
-            id="status"
-            label="Status"
-            required
-          >
-            {({ id }) => (
-              <select id={id} className="form-control form-control--select" value={topicFormData.status} onChange={(e) => setTopicFormData({ ...topicFormData, status: e.target.value as CatalogStatus })}>
-                {CATALOG_STATUS_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </FormField>
           <div className="modal-form__actions">
             <Button variant="ghost" size="sm" onClick={() => setTopicModalOpen(false)}>
               Cancel
@@ -1254,24 +1457,6 @@ export function CatalogCurriculumsPage() {
                 value={subtopicFormData.description}
                 onChange={(e) => setSubtopicFormData({ ...subtopicFormData, description: e.target.value })}
               />
-            )}
-          </FormField>
-          <FormField id="subtopicStatus" label="Status">
-            {({ id }) => (
-              <select
-                id={id}
-                className="form-control form-control--select"
-                value={subtopicFormData.status}
-                onChange={(e) =>
-                  setSubtopicFormData({ ...subtopicFormData, status: e.target.value as CatalogStatus })
-                }
-              >
-                {CATALOG_STATUS_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
             )}
           </FormField>
           <div className="modal-form__actions">

@@ -130,11 +130,13 @@ public class GradeServiceImpl implements GradeService {
 	}
 	
 	private boolean isGradeInUse(Grade grade) {
-		boolean isActive = false;
-		if(grade.getStatus() != CatalogStatus.DRAFT) {
-			isActive = true;
+		if (grade.getStatus() != CatalogStatus.DRAFT) {
+			return true;
 		}
-		return isActive;
+		if (currVerrepository.existsByGradeId(grade.getId())) {
+			return true;
+		}
+		return false;
 	}
 
 	private void validate(CreateGradeRequest dto) {

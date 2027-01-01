@@ -12,9 +12,79 @@ import { EduLearnAnalyticsRow } from "../components/dashboard/EduLearnAnalyticsR
 import { useAuth } from "../auth/useAuth";
 import { adminApi } from "../api/adminApi";
 import { catalogApi } from "../api/catalogApi";
+import { questionApi } from "../api/questionApi";
 import { useAsyncResource } from "../hooks/useAsyncResource";
 import type { AdminUserResponse } from "../types/auth";
 import type { CatalogPage } from "../types/course";
+import type { QuestionStatus } from "../types/question";
+
+const WORKFLOW_STATUSES: QuestionStatus[] = [
+  'DRAFT',
+  'SUBMITTED',
+  'IN_REVIEW',
+  'APPROVED',
+  'REJECTED',
+  'PUBLISHED',
+];
+
+const STATUS_LABELS: Record<QuestionStatus, string> = {
+  DRAFT: 'Draft Questions',
+  SUBMITTED: 'Submitted for Review',
+  IN_REVIEW: 'In Review',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  PUBLISHED: 'Published',
+};
+
+const STATUS_SECTIONS: {
+  key: QuestionStatus
+  label: string
+  route: string
+  icon: string
+}[] = [
+  {
+    key: 'DRAFT',
+    label: 'All Questions',
+    route: '/admin/question-bank',
+    icon: 'Library',
+  },
+  {
+    key: 'DRAFT',
+    label: 'My Questions',
+    route: '/admin/question-bank/drafts',
+    icon: 'FilePenLine',
+  },
+  {
+    key: 'SUBMITTED',
+    label: 'Pending Assignment',
+    route: '/admin/question-bank/review-queue',
+    icon: 'User',
+  },
+  {
+    key: 'IN_REVIEW',
+    label: 'Assigned for Review',
+    route: '/admin/question-bank/review-queue',
+    icon: 'Clock',
+  },
+  {
+    key: 'IN_REVIEW',
+    label: 'In Review',
+    route: '/admin/question-bank/review-queue',
+    icon: 'Clock',
+  },
+  {
+    key: 'APPROVED',
+    label: 'Ready for Publishing',
+    route: '/admin/question-bank/ready-to-publish',
+    icon: 'BadgeCheck',
+  },
+  {
+    key: 'PUBLISHED',
+    label: 'Published Questions',
+    route: '/admin/question-bank/published',
+    icon: 'Globe',
+  },
+];
 
 /**
  * The dashboard of an administrator.
@@ -31,6 +101,19 @@ export function AdminDashboardPage() {
     () => catalogApi.list({ page: 0, size: 1 }),
     [],
   );
+  const questionsTotalLoader = useCallback(
+    () => questionApi.list({ page: 0, size: 1 }).then((d) => d.totalElements),
+    [],
+  );
+
+  // Workflow status counters - one query per status, size=1 to get totalElements
+  const statusLoaders: (() => Promise<number>)[] = WORKFLOW_STATUSES.map(
+    (status) =>
+      () =>
+        questionApi
+          .list({ page: 0, size: 1, status })
+          .then((d) => d.totalElements),
+  );
 
   const usersResource = useAsyncResource<AdminUserResponse[]>(
     usersLoader,
@@ -42,6 +125,22 @@ export function AdminDashboardPage() {
     "catalogue",
     "The number of courses could not be loaded from the Student Service.",
   );
+  const questionsTotalResource = useAsyncResource<number>(
+    questionsTotalLoader,
+    "questions",
+    "The number of questions could not be loaded from the Content Service.",
+  );
+
+  const statusResources = statusLoaders.map((loader, idx) => {
+    const status = WORKFLOW_STATUSES[idx]!;
+    return useAsyncResource<number>(
+      loader,
+      `status-${status}`,
+      `The count for ${STATUS_LABELS[status]} could not be loaded.`,
+    );
+  });
+
+  const canReadQuestions = hasPermission('QUESTION_READ');
 
   const displayName = user
     ? `${user.firstName} ${user.lastName}`.trim()
@@ -92,6 +191,53 @@ export function AdminDashboardPage() {
         />
       </section>
 
+      {/* Workflow Status Counters */}
+      <section className="stat-grid" aria-label="Question bank workflow">
+        <h2 className="card__title">Question Bank Workflow</h2>
+        <div className="card-grid">
+          {WORKFLOW_STATUSES.map((status, idx) => {
+            const resource = statusResources[idx]!;
+            return (
+              <StatCard
+                key={status}
+                label={STATUS_LABELS[status]}
+                value={
+                  resource.loading
+                    ? "—"
+                    : String(resource.data ?? "—")
+                }
+                hint={`Questions in ${status} status`}
+              />
+            );
+          })}
+          <StatCard
+            label="Total Questions"
+            value={
+              questionsTotalResource.loading
+                ? "—"
+                : String(questionsTotalResource.data ?? "—")
+            }
+            hint="Total questions in the Content Service"
+          />
+        </div>
+      </section>
+
+      {/* Status-based sections */}
+      {canReadQuestions && (
+        <section className="card-grid" aria-label="Question bank sections">
+          <h2 className="card__title">Question Bank Sections</h2>
+          {STATUS_SECTIONS.map((section) => (
+            <StatCard
+              key={`${section.key}-${section.label}`}
+              label={section.label}
+              value="—"
+              hint={`View ${section.label.toLowerCase()}`}
+              to={section.route}
+            />
+          ))}
+        </section>
+      )}
+
       {/* Backend Real Data Stat Grid */}
       <section className="stat-grid" aria-label="Platform overview">
         <StatCard
@@ -128,6 +274,23 @@ export function AdminDashboardPage() {
       {catalogResource.error ? (
         <Alert variant="warning" title="Not available">
           {catalogResource.error}
+        </Alert>
+      ) : null}
+
+      {questionsTotalResource.error ? (
+        <Alert variant="warning" title="Not available">
+          {questionsTotalResource.error} The Content Service did not grant the
+          permission QUESTION_READ, so the number of questions is not
+          available.
+        </Alert>
+      ) : null}
+
+      {statusResources
+        .map((r) => r.error)
+        .some((e) => e != null) && canReadQuestions ? (
+        <Alert variant="warning" title="Some counts unavailable">
+          Some workflow status counts could not be loaded. The Content Service
+          may not have granted QUESTION_READ.
         </Alert>
       ) : null}
 
@@ -183,6 +346,15 @@ export function AdminDashboardPage() {
               </Link>
               <span className="link-list__description">
                 The published courses a student can enrol in.
+              </span>
+            </li>
+            <li>
+              <Link className="link" to="/admin/question-bank">
+                Question Bank
+              </Link>
+              <span className="link-list__description">
+                All questions, drafts, review queue and publishing workflow.
+                Requires QUESTION_READ.
               </span>
             </li>
           </ul>

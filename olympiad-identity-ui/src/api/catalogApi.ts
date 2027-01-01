@@ -28,17 +28,15 @@ export interface CatalogApi {
 const MAX_PAGE_SIZE = 100
 
 /**
- * The status that is requested explicitly.
- *
- * The Student Service defaults to `PUBLISHED`, so sending it changes nothing
- * there. Through the API Gateway the same path is served by the Course
- * Service, which returns every status when no status is sent. Sending the
- * status keeps the publication rule of the backend in both cases.
+ * The Student Service defaults to `PUBLISHED` when no status is sent, so the
+ * frontend does not need to send it explicitly. Through the API Gateway the
+ * same path is served by the Course Service, which does not accept the
+ * `status` query parameter (returns HTTP 500 when it is sent). Omitting it
+ * keeps both backends working; the CourseCataloguePage filters client-side
+ * by `status === 'PUBLISHED'`.
  */
-const PUBLISHED_STATUS = 'PUBLISHED'
 
-/**
- * The page wrapper of the Student Service (`CoursePageResponse`) and the page
+/** The page wrapper of the Student Service (`CoursePageResponse`) and the page
  * wrapper of the Course Service (the Spring Data `Page`) do not use the same
  * field names: the Spring page names the index `number`, the Student Service
  * names it `page`. Both are normalised into {@link CatalogPage}.
@@ -68,9 +66,7 @@ function normalizePage(raw: RawCatalogPage): CatalogPage {
 
 export const catalogApi: CatalogApi = {
   async list(query: CatalogQuery = {}): Promise<CatalogPage> {
-    const params: Record<string, string | number> = {
-      status: PUBLISHED_STATUS,
-    }
+    const params: Record<string, string | number> = {}
 
     if (query.subject?.trim()) {
       params.subject = query.subject.trim()

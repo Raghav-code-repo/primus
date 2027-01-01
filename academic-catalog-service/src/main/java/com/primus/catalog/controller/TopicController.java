@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.primus.catalog.dto.CreateTopicRequest;
+import com.primus.catalog.entity.CatalogStatus;
 import com.primus.catalog.entity.Topic;
 import com.primus.catalog.service.TopicService;
 
@@ -37,9 +38,36 @@ public class TopicController {
 	}
 	
 	@GetMapping
-	public ResponseEntity<List<Topic>> getAllTopics() {
-		List<Topic> topics = topicService.getAllTopics();
-		return ResponseEntity.ok(topics);
+	public ResponseEntity<List<Topic>> getAllTopics(
+			@RequestParam(required = false) Long subjectId,
+			@RequestParam(required = false) String status) {
+		List<Topic> result;
+		if (subjectId != null) {
+			final CatalogStatus topicStatus = resolveStatus(status);
+			log.info("Retrieving master topics for subjectId={} status={}", subjectId, topicStatus);
+			List<Topic> fetched = topicService.getTopicsBySubjectId(subjectId);
+			if (topicStatus != null) {
+				result = fetched.stream().filter(t -> t.getStatus() == topicStatus).toList();
+			} else {
+				result = fetched;
+			}
+		} else {
+			log.info("Retrieving all master topics");
+			result = topicService.getAllTopics();
+		}
+		return ResponseEntity.ok(result);
+	}
+
+	private static CatalogStatus resolveStatus(String status) {
+		if (status == null || status.isBlank()) {
+			return null;
+		}
+		try {
+			return CatalogStatus.valueOf(status.trim().toUpperCase());
+		} catch (IllegalArgumentException ex) {
+			log.warn("Ignoring invalid status filter: {}", status);
+			return null;
+		}
 	}
 
 	@GetMapping("/{id}")

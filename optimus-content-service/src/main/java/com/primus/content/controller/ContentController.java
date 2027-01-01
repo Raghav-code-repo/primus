@@ -20,7 +20,7 @@ import com.primus.content.service.ContentManagementService;
 import jakarta.validation.Valid;
 
 @RestController
-@RequestMapping("/api/v1/contents")
+@RequestMapping("/api/content/lessons")
 public class ContentController {
 	
 	private static final Logger log = LoggerFactory.getLogger(ContentController.class);

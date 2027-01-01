@@ -21,4 +21,8 @@ public class ContentException extends RuntimeException {
 	public static ContentException conflict(String m) {
 		return new ContentException(HttpStatus.CONFLICT, m);
 	}
+	
+	public static ContentException forbidden(String message) {
+	    return new ContentException(HttpStatus.FORBIDDEN, message);
+	}
 }

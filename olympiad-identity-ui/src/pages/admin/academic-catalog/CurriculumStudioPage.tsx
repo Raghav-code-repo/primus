@@ -262,16 +262,7 @@ export function CurriculumStudioPage() {
     if (!window.confirm('Publish this curriculum? Published curriculums cannot be modified.')) return
     setSaving(true)
     try {
-      await curriculumApi.updateCurriculum(selectedCurriculum.id, {
-        programId: selectedCurriculum.programId,
-        gradeId: selectedCurriculum.gradeId,
-        subjectId: selectedCurriculum.subjectId,
-        versionNo: selectedCurriculum.versionNo,
-        versionName: selectedCurriculum.versionName,
-        effectiveFrom: selectedCurriculum.effectiveFrom,
-        effectiveTo: selectedCurriculum.effectiveTo ?? undefined,
-        status: 'PUBLISHED',
-      })
+      await curriculumApi.publishCurriculum(selectedCurriculum.id)
       await loadReferenceData()
       await loadSyllabus(selectedCurriculum.id)
       toast({ variant: 'success', title: 'Curriculum published' })
@@ -377,6 +368,161 @@ export function CurriculumStudioPage() {
     [selectedCurriculum, loadSyllabus, toast],
   )
 
+  /* ---------- activation ---------- */
+
+  const handleActivateCurriculumTopic = useCallback(async (curriculumTopicId: string) => {
+    if (selectedCurriculum?.status === 'PUBLISHED') {
+      toast({
+        variant: 'error',
+        title: 'Activation blocked',
+        description: 'Cannot activate topic mapping in a PUBLISHED curriculum version. Mappings must be activated before publishing.',
+      })
+      return
+    }
+    if (!window.confirm('Activate this topic mapping? This cannot be undone.')) return
+    setSaving(true)
+    try {
+      await curriculumTopicApi.activateCurriculumTopic(curriculumTopicId)
+      toast({ variant: 'success', title: 'Topic mapping activated' })
+      await loadSyllabus(selectedCurriculum!.id)
+    } catch (err) {
+      const apiError = err as any
+      toast({ variant: 'error', title: 'Activate failed', description: apiError.message ?? 'Could not activate topic mapping.' })
+    } finally {
+      setSaving(false)
+    }
+  }, [selectedCurriculum, loadSyllabus, toast])
+
+  const handleActivateCurriculumSubtopic = useCallback(async (curriculumSubtopicId: string) => {
+    if (selectedCurriculum?.status === 'PUBLISHED') {
+      toast({
+        variant: 'error',
+        title: 'Activation blocked',
+        description: 'Cannot activate subtopic mapping in a PUBLISHED curriculum version. Mappings must be activated before publishing.',
+      })
+      return
+    }
+    if (!window.confirm('Activate this subtopic mapping? This cannot be undone.')) return
+    setSaving(true)
+    try {
+      await curriculumSubtopicApi.activateCurriculumSubtopic(curriculumSubtopicId)
+      toast({ variant: 'success', title: 'Subtopic mapping activated' })
+      await loadSyllabus(selectedCurriculum!.id)
+    } catch (err) {
+      const apiError = err as any
+      toast({ variant: 'error', title: 'Activate failed', description: apiError.message ?? 'Could not activate subtopic mapping.' })
+    } finally {
+      setSaving(false)
+    }
+  }, [selectedCurriculum, loadSyllabus, toast])
+
+  /* ---------- validation ---------- */
+
+  const handleValidateCurriculum = useCallback(async () => {
+    if (!selectedCurriculum) return
+    setSaving(true)
+    const results: string[] = []
+    try {
+      // 1. Program exists and is active
+      const program = programs.find((p) => p.id === selectedCurriculum.programId)
+      if (!program) {
+        results.push('❌ Program not found.')
+      } else if (program.status !== 'ACTIVE') {
+        results.push(`❌ Program "${program.programName}" is not ACTIVE (status: ${program.status}).`)
+      } else {
+        results.push(`✅ Program "${program.programName}" is ACTIVE.`)
+      }
+
+      // 2. Grade exists and is active
+      const grade = grades.find((g) => g.id === selectedCurriculum.gradeId)
+      if (!grade) {
+        results.push('❌ Grade not found.')
+      } else if (grade.status !== 'ACTIVE') {
+        results.push(`❌ Grade "${grade.gradeName}" is not ACTIVE (status: ${grade.status}).`)
+      } else {
+        results.push(`✅ Grade "${grade.gradeName}" is ACTIVE.`)
+      }
+
+      // 3. Subject exists and is active
+      const subject = subjects.find((s) => s.id === selectedCurriculum.subjectId)
+      if (!subject) {
+        results.push('❌ Subject not found.')
+      } else if (subject.status !== 'ACTIVE') {
+        results.push(`❌ Subject "${subject.subjectName}" is not ACTIVE (status: ${subject.status}).`)
+      } else {
+        results.push(`✅ Subject "${subject.subjectName}" is ACTIVE.`)
+      }
+
+      // 4. Published curriculum exists for the exact combination
+      if (selectedCurriculum.status !== 'PUBLISHED') {
+        results.push(`❌ Curriculum version "${selectedCurriculum.versionNo}" is ${selectedCurriculum.status}, not PUBLISHED. Publish it first.`)
+      } else {
+        results.push(`✅ Curriculum version "${selectedCurriculum.versionNo}" is PUBLISHED.`)
+      }
+
+      // 5. Curriculum topic mappings exist
+      const topicCount = syllabusTopics.length
+      if (topicCount === 0) {
+        results.push('❌ No topic mappings exist for this curriculum. Add topics from the master bank.')
+      } else {
+        results.push(`✅ ${topicCount} topic mapping(s) exist.`)
+      }
+
+      // 6. All topic mappings are ACTIVE
+      const inactiveTopics = syllabusTopics.filter((t) => t.status !== 'ACTIVE')
+      if (inactiveTopics.length > 0) {
+        results.push(`❌ ${inactiveTopics.length} topic mapping(s) are not ACTIVE. Activate them before publishing.`)
+      } else {
+        results.push(`✅ All ${topicCount} topic mapping(s) are ACTIVE.`)
+      }
+
+      // 7. Curriculum subtopic mappings exist
+      const subtopicCount = syllabusTopics.reduce((sum, t) => sum + t.subtopics.length, 0)
+      if (subtopicCount === 0 && topicCount > 0) {
+        results.push('❌ No subtopic mappings exist under the mapped topics. Add subtopics.')
+      } else if (subtopicCount > 0) {
+        results.push(`✅ ${subtopicCount} subtopic mapping(s) exist.`)
+      }
+
+      // 8. All subtopic mappings are ACTIVE
+      const allSubtopics = syllabusTopics.flatMap((t) => t.subtopics)
+      const inactiveSubtopics = allSubtopics.filter((s) => s.status !== 'ACTIVE')
+      if (inactiveSubtopics.length > 0) {
+        results.push(`❌ ${inactiveSubtopics.length} subtopic mapping(s) are not ACTIVE. Activate them before publishing.`)
+      } else if (allSubtopics.length > 0) {
+        results.push(`✅ All ${allSubtopics.length} subtopic mapping(s) are ACTIVE.`)
+      }
+
+      // 9. Mapping relationships belong to selected curriculum version
+      const mismatchedTopics = syllabusTopics.filter((t) => t.curriculumVersionId !== selectedCurriculum.id)
+      if (mismatchedTopics.length > 0) {
+        results.push(`❌ ${mismatchedTopics.length} topic mapping(s) do not belong to curriculum version "${selectedCurriculum.id}".`)
+      } else {
+        results.push(`✅ All topic mappings belong to curriculum version "${selectedCurriculum.id}".`)
+      }
+
+      // 10. Question creation can resolve curriculum_subtopic_id
+      const activeSubtopicMappings = allSubtopics.filter((s) => s.status === 'ACTIVE')
+      if (activeSubtopicMappings.length === 0) {
+        results.push('❌ No ACTIVE curriculum subtopic mappings available. Question creation cannot resolve a curriculum_subtopic_id.')
+      } else {
+        results.push(`✅ ${activeSubtopicMappings.length} ACTIVE curriculum subtopic mapping(s) available for question creation.`)
+      }
+
+      toast({
+        variant: results.some((r) => r.startsWith('❌')) ? 'warning' : 'success',
+        title: 'Curriculum Validation Complete',
+        description: results.length > 0 ? results.join(' ') : 'Validation passed.',
+      })
+    } catch (err) {
+      const apiError = err as any
+      toast({ variant: 'error', title: 'Validation failed', description: apiError.message ?? 'Could not validate curriculum.' })
+    } finally {
+      setSaving(false)
+    }
+  }, [selectedCurriculum, programs, grades, subjects, syllabusTopics, toast])
+
+
   /* ---------- reordering ---------- */
 
   const handleReorderTopics = useCallback(async (fromIndex: number, toIndex: number) => {
@@ -393,7 +539,6 @@ export function CurriculumStudioPage() {
             displayOrder: index + 1,
             // PUT replaces the record: keep the fields we are not changing.
             description: topic.description ?? undefined,
-            status: topic.status,
           } satisfies CurriculumTopicRequest),
         ),
       )
@@ -423,7 +568,6 @@ export function CurriculumStudioPage() {
               displayOrder: index + 1,
               // PUT replaces the record: keep the fields we are not changing.
               description: subtopic.description ?? undefined,
-              status: subtopic.status,
             } satisfies CurriculumSubtopicRequest),
           ),
         )
@@ -482,6 +626,75 @@ export function CurriculumStudioPage() {
     const topicEntry = syllabusTopics.find((t) => t.id === curriculumTopicId)
     return topicEntry?.subtopics.some((s) => s.subtopicId === subtopicId) ?? false
   }
+
+  /* ---------- readiness indicator ---------- */
+
+  const readiness = useMemo(() => {
+    if (!selectedCurriculum) return null
+
+    const program = programs.find((p) => p.id === selectedCurriculum.programId)
+    const grade = grades.find((g) => g.id === selectedCurriculum.gradeId)
+    const subject = subjects.find((s) => s.id === selectedCurriculum.subjectId)
+
+    const totalTopics = syllabusTopics.length
+    const activeTopics = syllabusTopics.filter((t) => t.status === 'ACTIVE').length
+    const totalSubtopics = syllabusTopics.reduce((sum, t) => sum + t.subtopics.length, 0)
+    const activeSubtopics = syllabusTopics.reduce((sum, t) => sum + t.subtopics.filter((s) => s.status === 'ACTIVE').length, 0)
+
+    let stage: string
+    let message: string
+    let ready: boolean
+
+    if (!program || !grade || !subject) {
+      stage = 'Curriculum Missing'
+      message = 'Program, grade, or subject is missing. Complete Foundation Setup first.'
+      ready = false
+    } else if (selectedCurriculum.status !== 'PUBLISHED') {
+      stage = 'Curriculum Draft'
+      message = `Curriculum version "${selectedCurriculum.versionNo}" is ${selectedCurriculum.status}. Publish it before creating questions.`
+      ready = false
+    } else if (totalTopics === 0) {
+      stage = 'Topics Pending'
+      message = 'No topic mappings exist. Add topics from the master bank.'
+      ready = false
+    } else if (activeTopics < totalTopics) {
+      stage = 'Topics Pending'
+      message = `${totalTopics - activeTopics} topic mapping(s) are not ACTIVE. Activate them.`
+      ready = false
+    } else if (totalSubtopics === 0) {
+      stage = 'Subtopics Pending'
+      message = 'No subtopic mappings exist. Add subtopics to the mapped topics.'
+      ready = false
+    } else if (activeSubtopics < totalSubtopics) {
+      stage = 'Subtopics Pending'
+      message = `${totalSubtopics - activeSubtopics} subtopic mapping(s) are not ACTIVE. Activate them.`
+      ready = false
+    } else if (selectedCurriculum.status === 'PUBLISHED' && activeTopics === totalTopics && activeSubtopics === totalSubtopics) {
+      stage = 'Published / Active'
+      message = 'Curriculum is ready for question creation.'
+      ready = true
+    } else {
+      stage = 'Ready to Publish'
+      message = 'All mappings are active. Publish the curriculum to enable question creation.'
+      ready = false
+    }
+
+    return {
+      program,
+      grade,
+      subject,
+      curriculumVersion: selectedCurriculum.versionNo,
+      curriculumStatus: selectedCurriculum.status,
+      totalTopics,
+      activeTopics,
+      totalSubtopics,
+      activeSubtopics,
+      stage,
+      message,
+      ready,
+    }
+  }, [selectedCurriculum, programs, grades, subjects, syllabusTopics])
+
 
   /* ---------- drag and drop ---------- */
 
@@ -678,8 +891,115 @@ export function CurriculumStudioPage() {
                 {saving ? <RefreshCw size={14} strokeWidth={2} /> : <Check size={14} strokeWidth={2} />}{' '}
                 Publish
               </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleValidateCurriculum}
+                disabled={saving || !selectedCurriculum}
+              >
+                {saving ? <RefreshCw size={14} strokeWidth={2} /> : <Search size={14} strokeWidth={2} />}{' '}
+                Validate
+              </Button>
             </div>
           </div>
+
+          {/* Readiness Indicator */}
+          {readiness && (
+            <div className="studio__readiness">
+              <h3>Curriculum Readiness</h3>
+              <div className="readiness__grid">
+                <div className="readiness__item">
+                  <span className="readiness__label">Program</span>
+                  <span className="readiness__value">{readiness.program?.programName || '—'}</span>
+                </div>
+                <div className="readiness__item">
+                  <span className="readiness__label">Grade</span>
+                  <span className="readiness__value">{readiness.grade?.gradeName || '—'}</span>
+                </div>
+                <div className="readiness__item">
+                  <span className="readiness__label">Subject</span>
+                  <span className="readiness__value">{readiness.subject?.subjectName || '—'}</span>
+                </div>
+                <div className="readiness__item">
+                  <span className="readiness__label">Curriculum Version</span>
+                  <span className="readiness__value">{readiness.curriculumVersion}</span>
+                </div>
+                <div className="readiness__item">
+                  <span className="readiness__label">Curriculum Status</span>
+                  <span className={`readiness__value status-badge status-badge--${readiness.curriculumStatus}`}>{readiness.curriculumStatus}</span>
+                </div>
+                <div className="readiness__item">
+                  <span className="readiness__label">Total Topics</span>
+                  <span className="readiness__value">{readiness.totalTopics}</span>
+                </div>
+                <div className="readiness__item">
+                  <span className="readiness__label">Active Topics</span>
+                  <span className="readiness__value">{readiness.activeTopics}</span>
+                </div>
+                <div className="readiness__item">
+                  <span className="readiness__label">Total Subtopics</span>
+                  <span className="readiness__value">{readiness.totalSubtopics}</span>
+                </div>
+                <div className="readiness__item">
+                  <span className="readiness__label">Active Subtopics</span>
+                  <span className="readiness__value">{readiness.activeSubtopics}</span>
+                </div>
+                <div className="readiness__item readiness__status">
+                  <span className="readiness__label">Readiness Status</span>
+                  <span className={`readiness__value readiness__value--${readiness.ready ? 'ready' : 'pending'}`}>
+                    {readiness.stage}: {readiness.message}
+                  </span>
+                </div>
+              </div>
+
+              {/* Individual mapping statuses */}
+              {syllabusTopics.length > 0 && (
+                <div className="readiness__mappings">
+                  <h4>Topic Mappings</h4>
+                  {syllabusTopics.map((topicEntry) => {
+                    const topic = (masterTopics.find((t) => t.id === topicEntry.topicId) ?? {}) as Topic
+                    return (
+                      <div
+                        key={topicEntry.id}
+                        className="readiness__mapping-row"
+                      >
+                        <div className="readiness__mapping-name">
+                          <span className="readiness__mapping-topic">{topicEntry.topicName ?? topic.topicName}</span>
+                          <span className={`badge--xs badge--${topicEntry.status === 'DRAFT' ? 'warning' : topicEntry.status === 'ACTIVE' ? 'success' : 'muted'}`}>
+                            {topicEntry.status}
+                          </span>
+                        </div>
+                        <div className="readiness__mapping-subtopics">
+                          {topicEntry.subtopics.map((subtopicEntry) => (
+                            <span key={subtopicEntry.id} className="readiness__mapping-subtopic">
+                              {subtopicEntry.subtopicName}
+                              <span className={`badge--xs badge--${subtopicEntry.status === 'DRAFT' ? 'warning' : subtopicEntry.status === 'ACTIVE' ? 'success' : 'muted'}`}>
+                                {subtopicEntry.status}
+                              </span>
+                            </span>
+                          ))}
+                          {topicEntry.subtopics.length === 0 && (
+                            <span className="readiness__mapping-subtopic muted">—</span>
+                          )}
+                        </div>
+                        {topicEntry.status !== 'ACTIVE' && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => void handleActivateCurriculumTopic(topicEntry.id)}
+                            disabled={saving || loading.syllabus || selectedCurriculum?.status === 'PUBLISHED'}
+                            title={selectedCurriculum?.status === 'PUBLISHED' ? 'Cannot activate mappings in a PUBLISHED curriculum version' : 'Activate topic mapping'}
+                          >
+                            {selectedCurriculum?.status === 'PUBLISHED' ? 'Locked' : 'Activate'}
+                          </Button>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="studio__panels">
             {/* Left: Available Master Bank */}
@@ -836,6 +1156,17 @@ export function CurriculumStudioPage() {
                               {topicEntry.topicName ?? topic.topicName}
                             </span>
                             <div className="syllabus-topic-node__actions">
+                              {topicEntry.status !== 'ACTIVE' && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => void handleActivateCurriculumTopic(topicEntry.id)}
+                                  disabled={saving || loading.syllabus || selectedCurriculum?.status === 'PUBLISHED'}
+                                  title={selectedCurriculum?.status === 'PUBLISHED' ? 'Cannot activate mappings in a PUBLISHED curriculum version' : 'Activate topic mapping'}
+                                >
+                                  {selectedCurriculum?.status === 'PUBLISHED' ? 'Locked' : 'Activate'}
+                                </Button>
+                              )}
                               <Button
                                 variant="ghost"
                                 size="sm"
@@ -892,6 +1223,17 @@ export function CurriculumStudioPage() {
                                     {subtopicEntry.subtopicName}
                                   </span>
                                   <div className="subtopic-item__actions">
+                                    {subtopicEntry.status !== 'ACTIVE' && (
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => void handleActivateCurriculumSubtopic(subtopicEntry.id)}
+                                        disabled={saving || loading.syllabus || selectedCurriculum?.status === 'PUBLISHED'}
+                                        title={selectedCurriculum?.status === 'PUBLISHED' ? 'Cannot activate mappings in a PUBLISHED curriculum version' : 'Activate subtopic mapping'}
+                                      >
+                                        {selectedCurriculum?.status === 'PUBLISHED' ? 'Locked' : 'Activate'}
+                                      </Button>
+                                    )}
                                     <Button
                                       variant="ghost"
                                       size="sm"

@@ -6,10 +6,14 @@ import { Modal } from '../../components/ui/modal'
 import { Badge } from '../../components/ui/badge'
 import { Spinner } from '../../components/ui/spinner'
 import { useToast } from '../../hooks/useToast'
+import { useAuth } from '../../auth/useAuth'
 import {
   programApi,
 } from '../../api/academicCatalogApi'
 import type { Program, CreateProgramRequest, UpdateProgramRequest } from '../../types/academicCatalog'
+import {
+  PERMISSION_PROGRAM_DELETE,
+} from '../../auth/permissions'
 import { FormField } from '../../components/FormField'
 
 type CatalogStatus = Program['status']
@@ -23,6 +27,8 @@ const STATUS_BADGE: Record<CatalogStatus, 'draft' | 'success' | 'archived'> = {
 
 export function CatalogProgramsPage() {
   const { toast } = useToast()
+  const { hasPermission } = useAuth()
+  const canDelete = hasPermission(PERMISSION_PROGRAM_DELETE)
   const [programs, setPrograms] = useState<Program[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -42,6 +48,9 @@ export function CatalogProgramsPage() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [confirmAction, setConfirmAction] = useState<'delete' | 'activate' | null>(null)
   const [confirmTargetId, setConfirmTargetId] = useState<number | null>(null)
+  const [confirmTargetName, setConfirmTargetName] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [confirmError, setConfirmError] = useState<string | null>(null)
 
   const loadPrograms = useCallback(async () => {
     setLoading(true)
@@ -126,35 +135,50 @@ export function CatalogProgramsPage() {
     }
   }
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (id: number, name: string) => {
     setConfirmTargetId(id)
+    setConfirmTargetName(name)
     setConfirmAction('delete')
+    setConfirmError(null)
     setConfirmOpen(true)
   }
 
   const handleActivate = (id: number) => {
     setConfirmTargetId(id)
     setConfirmAction('activate')
+    setConfirmError(null)
     setConfirmOpen(true)
   }
 
   const handleConfirm = async () => {
     if (!confirmTargetId || !confirmAction) return
+    setConfirmError(null)
+
+    const isDelete = confirmAction === 'delete'
+    setDeletingId(confirmTargetId)
+
     try {
-      if (confirmAction === 'delete') {
+      if (isDelete) {
         await programApi.deleteProgram(confirmTargetId)
         toast({ variant: 'success', title: 'Deleted', description: 'Program deleted successfully.' })
-      } else if (confirmAction === 'activate') {
+      } else {
         await programApi.activateProgram(confirmTargetId)
         toast({ variant: 'success', title: 'Activated', description: 'Program activated successfully.' })
       }
       setConfirmOpen(false)
       setConfirmTargetId(null)
+      setConfirmTargetName(null)
       setConfirmAction(null)
       await loadPrograms()
     } catch (err: any) {
-      toast({ variant: 'error', title: 'Action failed', description: err?.message || 'Unknown error' })
-      setConfirmOpen(false)
+      if (err?.status === 409) {
+        setConfirmError(err?.message || 'This program cannot be deleted because it has dependent records.')
+      } else {
+        setConfirmError(err?.message || 'Action failed.')
+        toast({ variant: 'error', title: 'Action failed', description: err?.message || 'Unknown error' })
+      }
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -293,6 +317,7 @@ export function CatalogProgramsPage() {
                         size="sm"
                         onClick={() => handleEdit(program)}
                         title="Edit"
+                        disabled={loading || saving}
                       >
                         <Edit2 size={16} strokeWidth={2} aria-hidden="true" />
                       </Button>
@@ -302,6 +327,7 @@ export function CatalogProgramsPage() {
                           size="sm"
                           onClick={() => handleActivate(program.id)}
                           title="Deactivate"
+                          disabled={loading || saving}
                         >
                           <CheckCircle2 size={16} strokeWidth={2} aria-hidden="true" />
                         </Button>
@@ -311,18 +337,33 @@ export function CatalogProgramsPage() {
                           size="sm"
                           onClick={() => handleActivate(program.id)}
                           title="Activate"
+                          disabled={loading || saving}
                         >
                           <XCircle size={16} strokeWidth={2} aria-hidden="true" />
                         </Button>
                       )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDelete(program.id)}
-                        title="Delete"
-                      >
-                        <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
-                      </Button>
+                      {canDelete ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDelete(program.id, program.programName)}
+                          title="Delete"
+                          disabled={loading || saving || deletingId === program.id}
+                        >
+                          {deletingId === program.id ? (
+                            <span>Deleting…</span>
+                          ) : (
+                            <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                          )}
+                        </Button>
+                      ) : (
+                        <span
+                          className="table-actions__disabled"
+                          title="You do not have permission to delete programs."
+                        >
+                          <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -417,10 +458,15 @@ export function CatalogProgramsPage() {
         title={confirmAction === 'delete' ? 'Delete Program' : 'Activate Program'}
         subtitle={
           confirmAction === 'delete'
-            ? 'This action cannot be undone.'
+            ? `Are you sure you want to delete the program "${confirmTargetName}"? This action cannot be undone and may affect associated grades, subjects and curriculum records.`
             : 'Activate this program to make it available for selection.'
         }
       >
+        {confirmError && (
+          <div className="alert alert--error" role="alert" style={{ marginBottom: 16 }}>
+            {confirmError}
+          </div>
+        )}
         <div className="modal-form__actions">
           <Button variant="ghost" size="sm" onClick={() => setConfirmOpen(false)}>
             Cancel
@@ -429,9 +475,9 @@ export function CatalogProgramsPage() {
             variant={confirmAction === 'delete' ? 'danger' : 'primary'}
             size="sm"
             onClick={handleConfirm}
-            disabled={saving}
+            disabled={deletingId === confirmTargetId || saving}
           >
-            {confirmAction === 'delete' ? 'Delete' : 'Activate'}
+            {deletingId === confirmTargetId ? 'Deleting…' : confirmAction === 'delete' ? 'Delete' : 'Activate'}
           </Button>
         </div>
       </Modal>
@@ -457,5 +503,3 @@ function SaveIcon({ size = 16, strokeWidth = 2 }: { size?: number; strokeWidth?:
     </svg>
   )
 }
-
-

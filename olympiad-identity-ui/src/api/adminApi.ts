@@ -7,6 +7,8 @@ import type {
 
 export interface AdminApi {
   listUsers(): Promise<AdminUserResponse[]>
+  /** Narrowly scoped reviewer directory authorized by QUESTION_REVIEW. */
+  listReviewers(): Promise<AdminUserResponse[]>
   getUser(id: string): Promise<AdminUserResponse>
   createUser(request: { email: string; password: string; firstName: string; lastName: string }): Promise<AdminUserResponse>
   updateUser(id: string, request: { firstName: string; lastName: string }): Promise<AdminUserResponse>
@@ -24,6 +26,10 @@ export interface AdminApi {
 export const adminApi: AdminApi = {
   async listUsers() {
     const r = await apiClient.get<AdminUserResponse[]>('/api/admin/users')
+    return r.data
+  },
+  async listReviewers() {
+    const r = await apiClient.get<AdminUserResponse[]>('/api/admin/users/reviewers')
     return r.data
   },
   async getUser(id) {

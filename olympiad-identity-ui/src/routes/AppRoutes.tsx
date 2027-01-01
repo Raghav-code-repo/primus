@@ -9,6 +9,7 @@ import { RegisterPage } from "../pages/RegisterPage";
 import {
   ProtectedRoute,
   PublicOnlyRoute,
+  RequireAnyPermission,
   RequirePermission,
   RequireRole,
 } from "../auth/ProtectedRoute";
@@ -22,9 +23,14 @@ import {
   PERMISSION_LIVE_CLASS_CREATE,
   PERMISSION_LIVE_CLASS_READ,
   PERMISSION_LIVE_CLASS_UPDATE,
+  PERMISSION_LIVE_CLASS_JOIN,
   PERMISSION_USER_READ,
-PERMISSION_LIVE_CLASS_JOIN,
-PERMISSION_MANAGE,
+  PERMISSION_MANAGE,
+  PERMISSION_QUESTION_READ,
+  PERMISSION_QUESTION_CREATE,
+  PERMISSION_QUESTION_UPDATE,
+  PERMISSION_QUESTION_REVIEW,
+  PERMISSION_QUESTION_PUBLISH,
 } from "../auth/permissions";
 
 /**
@@ -136,6 +142,87 @@ const AdminAccessPage = lazy(() => import("../pages/AdminAccessPage").then(m => 
  */
 const ContentManagementPage = lazy(
   () => import("../pages/ContentManagementPage"),
+);
+
+/**
+ * Question Bank pages.
+ *
+ * Lazy-loaded to keep the initial application bundle small.
+ */
+const QuestionListPage = lazy(() =>
+  import("../pages/question-bank/QuestionListPage").then((module) => ({
+    default: module.QuestionListPage,
+  })),
+);
+const QuestionDetailPage = lazy(() =>
+  import("../pages/question-bank/QuestionDetailPage").then((module) => ({
+    default: module.QuestionDetailPage,
+  })),
+);
+const VersionDetailPage = lazy(() =>
+  import("../pages/question-bank/VersionDetailPage").then((module) => ({
+    default: module.VersionDetailPage,
+  })),
+);
+const CreateQuestionPage = lazy(() =>
+  import("../pages/question-bank/CreateQuestionPage").then((module) => ({
+    default: module.CreateQuestionPage,
+  })),
+);
+const CreateQuestionVersionPage = lazy(() =>
+  import("../pages/question-bank/CreateQuestionVersionPage").then((module) => ({
+    default: module.CreateQuestionVersionPage,
+  })),
+);
+const EditQuestionVersionPage = lazy(() =>
+  import("../pages/question-bank/EditQuestionVersionPage").then((module) => ({
+    default: module.EditQuestionVersionPage,
+  })),
+);
+const VersionComparisonPage = lazy(() =>
+  import("../pages/question-bank/VersionComparisonPage").then((module) => ({
+    default: module.VersionComparisonPage,
+  })),
+);
+const ReviewQueuePage = lazy(() =>
+  import("../pages/question-bank/ReviewQueuePage").then((module) => ({
+    default: module.ReviewQueuePage,
+  })),
+);
+const MyReviewsPage = lazy(() =>
+  import("../pages/question-bank/MyReviewsPage").then((module) => ({
+    default: module.MyReviewsPage,
+  })),
+);
+const PublishingQueuePage = lazy(() =>
+  import("../pages/question-bank/PublishingQueuePage").then((module) => ({
+    default: module.PublishingQueuePage,
+  })),
+);
+const ReadyToPublishPage = lazy(() =>
+  import("../pages/question-bank/ReadyToPublishPage").then((module) => ({
+    default: module.ReadyToPublishPage,
+  })),
+);
+const ApprovedQuestionsPage = lazy(() =>
+  import("../pages/question-bank/ApprovedQuestionsPage").then((module) => ({
+    default: module.ApprovedQuestionsPage,
+  })),
+);
+const PublishedQuestionsPage = lazy(() =>
+  import("../pages/question-bank/PublishedQuestionsPage").then((module) => ({
+    default: module.PublishedQuestionsPage,
+  })),
+);
+const BulkQuestionImportPage = lazy(() =>
+  import("../pages/question-bank/BulkQuestionImportPage").then((module) => ({
+    default: module.BulkQuestionImportPage,
+  })),
+);
+const QuestionTagsPage = lazy(() =>
+  import("../pages/question-bank/QuestionTagsPage").then((module) => ({
+    default: module.QuestionTagsPage,
+  })),
 );
 
 /**
@@ -462,6 +549,141 @@ export function AppRoutes() {
             }
           />
 
+          {/* Question Bank */}
+          <Route
+            path="/admin/question-bank"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_READ}>
+                <QuestionListPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/drafts"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_READ}>
+                <QuestionListPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/new"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_CREATE}>
+                <CreateQuestionPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/:questionId"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_READ}>
+                <QuestionDetailPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/:questionId/versions/new"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_CREATE}>
+                <CreateQuestionVersionPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/:questionId/versions/:questionVersionId/edit"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_UPDATE}>
+                <EditQuestionVersionPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/:questionId/versions/compare/:leftVersionId/:rightVersionId"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_READ}>
+                <VersionComparisonPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/:questionId/versions/:questionVersionId"
+            element={
+              <RequireAnyPermission
+                permissions={[
+                  PERMISSION_QUESTION_READ,
+                  PERMISSION_QUESTION_REVIEW,
+                ]}
+              >
+                <VersionDetailPage />
+              </RequireAnyPermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/review-queue"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_REVIEW}>
+                <ReviewQueuePage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/my-reviews"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_REVIEW}>
+                <MyReviewsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/publishing-queue"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_PUBLISH}>
+                <PublishingQueuePage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/ready-to-publish"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_PUBLISH}>
+                <ReadyToPublishPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/approved"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_READ}>
+                <ApprovedQuestionsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/published"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_READ}>
+                <PublishedQuestionsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/bulk-import"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_CREATE}>
+                <BulkQuestionImportPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/admin/question-bank/tags"
+            element={
+              <RequirePermission permission={PERMISSION_QUESTION_READ}>
+                <QuestionTagsPage />
+              </RequirePermission>
+            }
+          />
+
           {/* Backward-compatible Foundation Setup (combined Programs/Grades/Subjects tabs) */}
           <Route
             path="/admin/academic-catalog/foundation-setup"
@@ -545,6 +767,16 @@ export function AppRoutes() {
 
           <Route
             path="/catalog/curriculum-studio"
+            element={
+              <RequireRole role={ROLE_ADMIN}>
+                <CurriculumStudioPage />
+              </RequireRole>
+            }
+          />
+
+          {/* Alias route for Curriculum Studio (used by Question Creation "Manage Curriculum" button) */}
+          <Route
+            path="/admin/curriculum-studio"
             element={
               <RequireRole role={ROLE_ADMIN}>
                 <CurriculumStudioPage />

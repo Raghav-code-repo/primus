@@ -46,7 +46,9 @@ function toDeleteMessage(data: unknown): DeleteResponse {
 }
 
 async function deleteById(path: string): Promise<DeleteResponse> {
-  const response = await academicCatalogClient.delete<unknown>(path)
+  const response = await academicCatalogClient.delete<unknown>(path, {
+    responseType: 'text',
+  })
   return toDeleteMessage(response.data)
 }
 
@@ -179,6 +181,7 @@ export interface CurriculumApi {
   updateCurriculum(id: string, request: CreateCurriculumVersionRequest): Promise<CurriculumVersion>
   deleteCurriculum(id: string): Promise<DeleteResponse>
   searchCurriculum(programId: number, gradeId: number, subjectId: number, versionNo: string): Promise<CurriculumVersion>
+  publishCurriculum(id: string): Promise<CurriculumVersion>
 }
 
 export interface CurriculumTopicApi {
@@ -190,6 +193,8 @@ export interface CurriculumTopicApi {
   createCurriculumTopic(request: CurriculumTopicRequest): Promise<CurriculumTopic>
   updateCurriculumTopic(id: string, request: CurriculumTopicRequest): Promise<CurriculumTopic>
   deleteCurriculumTopic(id: string): Promise<DeleteResponse>
+  /** PATCH /api/v1/curriculum-topics/{id}/activate */
+  activateCurriculumTopic(id: string): Promise<CurriculumTopic>
   /** GET /api/v1/curriculum-topics/search?curriculumVersionId&page&size (paginated). */
   listCurriculumTopicsByVersionPage(
     versionId: string,
@@ -208,6 +213,8 @@ export interface CurriculumSubtopicApi {
   createCurriculumSubtopic(request: CurriculumSubtopicRequest): Promise<CurriculumSubtopic>
   updateCurriculumSubtopic(id: string, request: CurriculumSubtopicRequest): Promise<CurriculumSubtopic>
   deleteCurriculumSubtopic(id: string): Promise<DeleteResponse>
+  /** PATCH /api/v1/curriculum-subtopics/{id}/activate */
+  activateCurriculumSubtopic(id: string): Promise<CurriculumSubtopic>
   /** GET /api/v1/curriculum-subtopics/search?curriculumTopicId&page&size (paginated). */
   listCurriculumSubtopicsByTopicPage(
     topicId: string,
@@ -478,6 +485,12 @@ export const curriculumApi: CurriculumApi = {
     )
     return response.data
   },
+  async publishCurriculum(id) {
+    const response = await academicCatalogClient.patch<CurriculumVersion>(
+      `/api/v1/curriculums/${id}/publish`,
+    )
+    return response.data
+  },
 }
 
 export const curriculumTopicApi: CurriculumTopicApi = {
@@ -520,6 +533,12 @@ export const curriculumTopicApi: CurriculumTopicApi = {
     return getAllPages<CurriculumTopic>('/api/v1/curriculum-topics/search', {
       curriculumVersionId: versionId,
     })
+  },
+  async activateCurriculumTopic(id) {
+    const response = await academicCatalogClient.patch<CurriculumTopic>(
+      `/api/v1/curriculum-topics/${id}/activate`,
+    )
+    return response.data
   },
 }
 
@@ -566,6 +585,12 @@ export const curriculumSubtopicApi: CurriculumSubtopicApi = {
     return getAllPages<CurriculumSubtopic>('/api/v1/curriculum-subtopics/search', {
       curriculumTopicId: topicId,
     })
+  },
+  async activateCurriculumSubtopic(id) {
+    const response = await academicCatalogClient.patch<CurriculumSubtopic>(
+      `/api/v1/curriculum-subtopics/${id}/activate`,
+    )
+    return response.data
   },
 }
 

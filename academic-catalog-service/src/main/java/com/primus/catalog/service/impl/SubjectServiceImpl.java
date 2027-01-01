@@ -117,7 +117,7 @@ public class SubjectServiceImpl implements SubjectService {
 	    if (subject.getStatus() != CatalogStatus.DRAFT) {
 	        throw AcademicException.conflict("Only DRAFT subject can be activated.");
 	    }
-	    if (!currVerrepository.existsByProgramId(subject.getId())) {
+	    if (!currVerrepository.existsBySubjectId(subject.getId())) {
 	        throw AcademicException.conflict("Cannot activate an empty Subject with no mapped curriculum/topics/subtopics/courses.");
 	    }
 
@@ -150,11 +150,13 @@ public class SubjectServiceImpl implements SubjectService {
 	}
 	
 	private boolean isSubjectInUse(Subject subject) {
-		boolean isActive = false;
-		if(subject.getStatus() != CatalogStatus.DRAFT) {
-			isActive = true;
+		if (subject.getStatus() != CatalogStatus.DRAFT) {
+			return true;
 		}
-		return isActive;
+		if (currVerrepository.existsBySubjectId(subject.getId())) {
+			return true;
+		}
+		return false;
 	}
 	
 	private void validate(CreateSubjectRequest dto) {

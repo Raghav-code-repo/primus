@@ -8,6 +8,10 @@ import {
   PERMISSION_LIVE_CLASS_READ,
   PERMISSION_USER_READ,
   PERMISSION_MANAGE,
+  PERMISSION_QUESTION_READ,
+  PERMISSION_QUESTION_CREATE,
+  PERMISSION_QUESTION_REVIEW,
+  PERMISSION_QUESTION_PUBLISH,
 } from "../auth/permissions";
 
 /**
@@ -251,13 +255,103 @@ export function buildNavigation({
       { id: "content-versions", label: "Versions", to: "/admin/content/versions", icon: "History" },
     );
   }*/
-  // Question Bank - no existing route, propose /admin/question-bank
-  if (isAdmin(roles)) {
+  // Question Bank
+  const questionBankChildren: NavigationItem[] = [];
+  if (hasPermission(PERMISSION_QUESTION_READ)) {
+    questionBankChildren.push(
+      {
+        id: "question-bank-all",
+        label: "All Questions",
+        to: "/admin/question-bank",
+        icon: "Library",
+      },
+      {
+        id: "question-bank-my-questions",
+        label: "My Questions",
+        to: "/admin/question-bank/drafts",
+        icon: "FilePenLine",
+      },
+      {
+        id: "question-bank-tags",
+        label: "Question Tags",
+        to: "/admin/question-bank/tags",
+        icon: "Tag",
+      },
+    );
+  }
+  if (hasPermission(PERMISSION_QUESTION_CREATE)) {
+    questionBankChildren.push(
+      {
+        id: "question-bank-create",
+        label: "Create Question",
+        to: "/admin/question-bank/new",
+        icon: "Plus",
+        permission: PERMISSION_QUESTION_CREATE,
+      },
+      {
+        id: "question-bank-bulk-import",
+        label: "Bulk Question Import",
+        to: "/admin/question-bank/bulk-import",
+        icon: "Upload",
+        permission: PERMISSION_QUESTION_CREATE,
+      },
+    );
+  }
+  if (questionBankChildren.length > 0) {
     contentChildren.push({
       id: "question-bank",
       label: "Question Bank",
       to: "/admin/question-bank",
-      icon: "CircleHelp",
+      icon: "LayoutDashboard",
+      children: questionBankChildren,
+    });
+  }
+  if (hasPermission(PERMISSION_QUESTION_REVIEW)) {
+    contentChildren.push({
+      id: "review-queue",
+      label: "Review Queue",
+      to: "/admin/question-bank/review-queue",
+      icon: "Inbox",
+      permission: PERMISSION_QUESTION_REVIEW,
+    });
+    contentChildren.push({
+      id: "my-reviews",
+      label: "My Reviews",
+      to: "/admin/question-bank/my-reviews",
+      icon: "UserCheck",
+      permission: PERMISSION_QUESTION_REVIEW,
+    });
+  }
+  if (hasPermission(PERMISSION_QUESTION_PUBLISH)) {
+    contentChildren.push({
+      id: "publishing-queue",
+      label: "Publish Queue",
+      to: "/admin/question-bank/publishing-queue",
+      icon: "Send",
+      permission: PERMISSION_QUESTION_PUBLISH,
+    });
+    contentChildren.push({
+      id: "ready-to-publish",
+      label: "Ready to Publish",
+      to: "/admin/question-bank/ready-to-publish",
+      icon: "CalendarCheck",
+      permission: PERMISSION_QUESTION_PUBLISH,
+    });
+  }
+  if (hasPermission(PERMISSION_QUESTION_READ)) {
+    contentChildren.push({
+      id: "approved-questions",
+      label: "Approved Questions",
+      to: "/admin/question-bank/approved",
+      icon: "BadgeCheck",
+      permission: PERMISSION_QUESTION_READ,
+    });
+    contentChildren.push({
+      id: "published-questions",
+      label: "Published Questions",
+      to: "/admin/question-bank/published",
+      icon: "Globe",
+      permission: PERMISSION_QUESTION_READ,
     });
   }
   if (contentChildren.length > 0) {

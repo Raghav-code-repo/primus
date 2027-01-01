@@ -83,6 +83,32 @@ interface RequirePermissionProps {
  * reported by `GET /api/auth/permissions`, so the guard follows the same
  * rules the backend applies to the request.
  */
+interface RequireAnyPermissionProps {
+  children: ReactNode
+  permissions: string[]
+}
+
+/**
+ * Frontend guard that allows access when the user holds any of the listed
+ * permissions. The backend remains the final authority.
+ */
+export function RequireAnyPermission({
+  children,
+  permissions,
+}: RequireAnyPermissionProps) {
+  const { hasPermission, status } = useAuth()
+
+  if (status === 'initializing') {
+    return <LoadingScreen label="Restoring your session" />
+  }
+
+  if (!permissions.some((permission) => hasPermission(permission))) {
+    return <Navigate to="/unauthorized" replace />
+  }
+
+  return <>{children}</>
+}
+
 export function RequirePermission({
   children,
   permission,
