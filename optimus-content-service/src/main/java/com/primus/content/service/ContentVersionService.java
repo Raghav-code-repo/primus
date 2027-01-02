@@ -32,5 +32,6 @@ public interface ContentVersionService {
 	VersionViewResponse decide(UUID id, @Valid DecisionInputRequest req);
 	VersionViewResponse returnDraft(UUID id, @Valid Actor user);
 	VersionViewResponse publish(UUID id, @Valid Actor user);
-	List<WorkflowViewResponse> history(UUID id); 
+	List<WorkflowViewResponse> history(UUID id);
+	boolean existsByIdAndContent_IdAndStatus(UUID contentId, UUID versionId);
 }
